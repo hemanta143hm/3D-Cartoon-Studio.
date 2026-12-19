@@ -17,10 +17,58 @@ for(let i=0;i<8;i++){let x=-48+i*14;box(root,x,.3,42,5,.6,5,"#a6a6a0");box(root,
 if(kind==="city"){box(root,0,.01,0,10,.08,120,"#555b63");for(let i=0;i<24;i++){let x=(i%6-2.5)*16,z=(Math.floor(i/6)-1.5)*28,h=7+(i%4)*3;box(root,x,h/2,z,7,h,7,["#b6c5d9","#d69c72","#9da9b6"][i%3]);for(let yy=2;yy<h;yy+=2)for(let xx of [-2,0,2])box(root,x+xx,yy,z+3.56,1,.9,.08,"#9fd7e8")}for(let i=0;i<8;i++)tree(root,-48+i*13,48,.7)}
 if(kind==="beach"){box(root,0,-.02,-38,120,.08,35,"#45a6c8");for(let i=0;i<9;i++){tree(root,-48+i*12,10+(i%2)*10,.85);box(root,-42+i*11,.1,30,4,.15,2,"#d9b77e")}for(let i=0;i<8;i++){const palm=group(root,-48+i*13,0, -5+i%3*6);cyl(palm,0,2,0,.12,.2,4,"#88603e");const leaf=mesh(palm,new THREE.ConeGeometry(.22,3,5),"#36824c",0,4,0);leaf.rotation.z=Math.PI/2}}
 return root}
-function makeHero(x,shirt,skin,hair){const root=group(scene,x,0,0),body=group(root,0,1.1,0);const torso=box(body,0,0,0,.82,.95,.48,shirt);const neck=cyl(body,0,.58,0,.13,.13,.25,skin);const head=sphere(body,0,.92,0,.46,skin);const haircap=sphere(body,0,1.18,-.05,.45,hair);haircap.scale.set(1,.48,1);const eyes=[],brows=[];for(const s of [-1,1]){sphere(body,s*.17,.99,.405,.075,"#fff");eyes.push(sphere(body,s*.17,.99,.46,.034,"#17202b"));brows.push(box(body,s*.17,1.13,.43,.17,.045,.04,hair))}const mouth=sphere(body,0,.76,.435,.09,"#742d2b");mouth.scale.set(1,.18,.3);
-const arms=[group(body,-.5,.3,0),group(body,.5,.3,0)];arms.forEach((a,i)=>{cyl(a,0,-.28,0,.12,.15,.58,shirt);sphere(a,0,-.62,.02,.14,skin)});const legs=[group(root,-.22,.66,0),group(root,.22,.66,0)];legs.forEach(l=>{cyl(l,0,-.3,0,.14,.16,.62,"#35466d");box(l,0,-.66,.12,.34,.16,.48,"#302b2b")});
-const shadow=mesh(root,new THREE.CircleGeometry(.68,28),"#5a7849",0,.015,0);shadow.rotation.x=-Math.PI/2;
-return {root,body,torso,head,haircap,mouth,eyes,brows,arms,legs,action:"idle",t:0,emotion:"happy",talkUntil:0,base:{shirt,skin,hair}}}
+function makeHero(x,shirt,skin,hair){
+const root=group(scene,x,0,0),body=group(root,0,1.1,0);
+function part(p,g,c,x=0,y=0,z=0,tag=""){const o=new THREE.Mesh(g,mat(c));o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;if(tag)o.userData.part=tag;p.add(o);return o}
+function ball(p,x,y,z,sx,sy,sz,c,tag=""){const o=part(p,new THREE.SphereGeometry(1,32,24),c,x,y,z,tag);o.scale.set(sx,sy,sz);return o}
+const torso=ball(body,0,-.02,0,.48,.61,.34,shirt,"shirt");
+ball(body,0,-.2,.015,.445,.39,.345,shirt,"shirt");
+part(body,new THREE.CylinderGeometry(.135,.16,.28,24),skin,0,.55,0,"skin");
+const head=ball(body,0,.98,0,.47,.53,.425,skin);
+const ears=[],eyes=[],brows=[];
+for(const s of [-1,1]){
+ ears.push(ball(body,s*.455,.98,-.015,.105,.16,.105,skin));
+ ball(body,s*.485,.98,.055,.045,.075,.045,"#c98272");
+}
+const haircap=ball(body,0,1.29,-.045,.47,.31,.43,hair);haircap.scale.set(1,.68,1);
+for(const s of [-1,1]){
+ ball(body,s*.31,1.2,.23,.17,.2,.19,hair);
+ ball(body,s*.39,.78,-.08,.105,.2,.13,hair);
+}
+ball(body,-.13,1.42,.22,.18,.16,.18,hair);
+ball(body,.08,1.47,.19,.19,.17,.18,hair);
+ball(body,.27,1.39,.2,.17,.15,.17,hair);
+for(const s of [-1,1]){
+ ball(body,s*.18,1.02,.375,.112,.135,.055,"#fff");
+ eyes.push(ball(body,s*.18,1.015,.423,.058,.071,.027,"#4b78a2"));
+ eyes.push(ball(body,s*.18,1.015,.446,.031,.044,.018,"#17202b"));
+ ball(body,s*.165,1.04,.46,.013,.017,.009,"#fff");
+ const brow=part(body,new THREE.BoxGeometry(.2,.055,.055),hair,s*.18,1.205,.39);brow.rotation.z=s*.1;brows.push(brow);
+ ball(body,s*.29,.84,.35,.105,.07,.025,"#d98c79");
+}
+ball(body,0,.91,.445,.075,.085,.09,skin);
+const mouth=ball(body,0,.735,.405,.105,.055,.035,"#71302f");mouth.scale.set(1,.18,.45);
+const collar=part(body,new THREE.TorusGeometry(.18,.035,8,24),"#f4e8d0",0,.48,.04);collar.rotation.x=Math.PI/2;
+for(let j=0;j<2;j++)ball(body,0,.16-j*.16,.34,.025,.025,.018,"#f4d58b");
+const arms=[group(body,-.49,.31,0),group(body,.49,.31,0)];
+arms.forEach((a,i)=>{
+ const side=i===0?-1:1;
+ ball(a,0,-.04,0,.19,.2,.19,shirt,"shirt");
+ const sleeve=part(a,new THREE.CapsuleGeometry(.115,.38,6,12),shirt,0,-.31,0,"shirt");sleeve.rotation.z=side*.08;
+ part(a,new THREE.CylinderGeometry(.12,.12,.09,20),"#f0d7b0",0,-.54,0);
+ ball(a,0,-.68,.015,.145,.16,.13,skin,"skin");
+ for(let f=0;f<3;f++)ball(a,(f-1)*.065,-.79,.075,.035,.075,.035,skin,"skin");
+});
+const legs=[group(root,-.23,.68,0),group(root,.23,.68,0)];
+legs.forEach(l=>{
+ part(l,new THREE.CapsuleGeometry(.145,.42,6,14),"#33496d",0,-.29,0);
+ ball(l,0,-.48,.015,.145,.13,.15,"#33496d");
+ ball(l,0,-.61,.13,.2,.115,.32,"#302b2b");
+ ball(l,0,-.57,.34,.14,.055,.07,"#6b6b6b");
+});
+const shadow=mesh(root,new THREE.CircleGeometry(.72,32),"#58764b",0,.015,0);shadow.rotation.x=-Math.PI/2;
+return {root,body,torso,head,haircap,mouth,eyes,brows,arms,legs,action:"idle",t:0,emotion:"happy",talkUntil:0,base:{shirt,skin,hair}};
+}
 function resize(){if(!renderer||recording)return;const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
 function init(){scene=new THREE.Scene();scene.background=new THREE.Color("#94c9ee");scene.fog=new THREE.Fog("#94c9ee",95,190);camera=new THREE.PerspectiveCamera(46,16/9,.1,250);camera.position.set(18,13,25);renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;stage.appendChild(renderer.domElement);scene.add(new THREE.HemisphereLight("#eaf7ff","#68794c",2.0));const sun=new THREE.DirectionalLight("#fff0d5",2.6);sun.position.set(-22,32,16);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);
 scene.userData.worlds={village:buildWorld("village"),city:buildWorld("city"),beach:buildWorld("beach")};scene.userData.worlds.city.visible=false;scene.userData.worlds.beach.visible=false;heroes=[makeHero(-2.2,"#e78339","#e8ad82","#493124"),makeHero(2.2,"#428cd5","#c98b61","#34261e")];clock=new THREE.Clock();resize();new ResizeObserver(resize).observe(stage);gestures();$("loading").remove();$("status").textContent="● Studio ready";animate()}
@@ -49,7 +97,7 @@ else if(h.action==="sleep"){h.body.rotation.z=-.28;h.body.position.y=-.2}
 else if(h.action==="spin"){h.root.rotation.y=t*5;h.arms.forEach((a,j)=>a.rotation.z=(j?1:-1)*.9)}
 if(h.talkUntil>now)h.mouth.scale.y=.65});if(follow){const p=heroes[selected].root.position;camera.lookAt(p.x,1,p.z)}renderer.render(scene,camera)}
 function setWorld(w){world=w;Object.entries(scene.userData.worlds).forEach(([k,g])=>g.visible=k===w);scene.background.set(w==="beach"?"#8bd5ed":"#94c9ee");$("worldLabel").textContent=({village:"🌳 Story Village",city:"🏙️ Cartoon City",beach:"🏖️ Sunny Beach"})[w];document.querySelectorAll("[data-world]").forEach(b=>b.classList.toggle("active",b.dataset.world===w));camera.position.set(18,13,25);camera.lookAt(0,0,0)}
-function applyLook(){const h=heroes[selected],shirt=$("shirt").value,skin=$("skin").value,hair=$("hair").value;h.torso.material.color.set(shirt);h.head.material.color.set(skin);h.arms.forEach(a=>a.children[0].material.color.set(shirt));h.arms.forEach(a=>a.children[1].material.color.set(skin));h.haircap.material.color.set(hair);h.base={shirt,skin,hair};msg("Character appearance updated.")}
+function applyLook(){const h=heroes[selected],shirt=$("shirt").value,skin=$("skin").value,hair=$("hair").value;h.body.traverse(o=>{if(o.isMesh&&o.userData.part==="shirt")o.material.color.set(shirt);if(o.isMesh&&o.userData.part==="skin")o.material.color.set(skin)});h.head.material.color.set(skin);h.haircap.material.color.set(hair);h.base={shirt,skin,hair};msg("Character appearance updated.")}
 function startRecording(){if(!renderer.domElement.captureStream||!window.MediaRecorder){msg("Recording supported nahi hai. Latest Chrome try karo.");return}try{const width=Number($("recordQuality").value),height=Math.round(width*9/16);recording=true;renderer.setPixelRatio(1);renderer.setSize(width,height,false);camera.aspect=16/9;camera.updateProjectionMatrix();const stream=renderer.domElement.captureStream(30);recStream=stream;const mime=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:width>=1920?12000000:width>=1280?8000000:5000000}:undefined);chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType||"video/webm"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`cartoon-studio-${width}x${height}.webm`;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);recStream?.getTracks().forEach(t=>t.stop());recording=false;renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));resize();msg("16:9 video saved. Check your Downloads folder.")};recorder.start(1000);let start=Date.now();$("record").disabled=true;$("stopRecord").disabled=false;timer=setInterval(()=>{let s=Math.floor((Date.now()-start)/1000);$("timer").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")},500);msg(`Recording ${width}x${height} at 30 FPS…`)}catch(e){recording=false;resize();msg("Recording error: "+e.message)}}
 function stopRecording(){if(recorder&&recorder.state!=="inactive")recorder.stop();clearInterval(timer);$("record").disabled=false;$("stopRecord").disabled=true;$("timer").textContent="00:00"}
 document.querySelectorAll("[data-world]").forEach(b=>b.addEventListener("click",()=>setWorld(b.dataset.world)));document.querySelectorAll(".hero").forEach(b=>b.addEventListener("click",()=>selectHero(+b.dataset.hero)));document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>action(b.dataset.action)));document.querySelectorAll("[data-move]").forEach(b=>b.addEventListener("click",()=>move(b.dataset.move)));document.querySelectorAll("[data-emotion]").forEach(b=>b.addEventListener("click",()=>emotion(b.dataset.emotion)));
