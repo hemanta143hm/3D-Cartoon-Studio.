@@ -3,6 +3,11 @@ import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/
 const $=id=>document.getElementById(id),stage=$("stage");
 let scene,camera,renderer,clock,heroes=[],selected=0,world="village",follow=false,movie=false,auto=false,voice=true,recorder=null,recStream=null,chunks=[],timer=null,recording=false;
 let importedRoot=null, importedMixer=null, importedClips=[], importedActive=false;
+const GOOGLE_CLIENT_ID = "155339545430-bk24304fppv153s7hsdemnmcbns55dh2.apps.googleusercontent.com";
+let driveAccessToken = null;
+let driveFolderId = null;
+let currentCharacterFile = null;
+
 const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.78});
 function mesh(p,g,c,x,y,z){const o=new THREE.Mesh(g,mat(c));o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o}
 function box(p,x,y,z,w,h,d,c){return mesh(p,new THREE.BoxGeometry(w,h,d),c,x,y,z)}
@@ -243,8 +248,270 @@ function action(a){
  if(a==="laugh")speak("Hahaha! Bahut maza aaya!");
 }
 
+
+// Google Drive Character Library
+function driveStatus(message) {
+  $("driveStatus").textContent = message;
+}
+
+function driveRequest(url, options = {}) {
+  return fetch(url, {
+    ...options,
+    headers: {
+      ...(options.headers || {}),
+      Authorization: "Bearer " + driveAccessToken
+    }
+  });
+}
+
+function getDriveToken() {
+  return new Promise((resolve, reject) => {
+    if (!window.google?.accounts?.oauth2) {
+      reject(new Error("Google sign-in library load nahi hui. Refresh karo."));
+      return;
+    }
+
+    const client = google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: "https://www.googleapis.com/auth/drive.file",
+      callback: response => {
+        if (response.error) {
+          reject(new Error(response.error_description || response.error));
+          return;
+        }
+
+        driveAccessToken = response.access_token;
+        $("driveUpload").disabled = !currentCharacterFile;
+        $("driveRefresh").disabled = false;
+        resolve(driveAccessToken);
+      }
+    });
+
+    client.requestAccessToken({
+      prompt: driveAccessToken ? "" : "consent"
+    });
+  });
+}
+
+async function ensureDriveFolder() {
+  if (driveFolderId) return driveFolderId;
+
+  const q = encodeURIComponent(
+    "name='3D-Cartoon-Studio' and mimeType='application/vnd.google-apps.folder' and trashed=false"
+  );
+
+  const found = await driveRequest(
+    "https://www.googleapis.com/drive/v3/files?q=" +
+    q + "&fields=files(id,name)"
+  );
+
+  if (!found.ok) {
+    throw new Error("Drive folder search failed: " + await found.text());
+  }
+
+  const data = await found.json();
+
+  if (data.files?.length) {
+    driveFolderId = data.files[0].id;
+    return driveFolderId;
+  }
+
+  const made = await driveRequest(
+    "https://www.googleapis.com/drive/v3/files?fields=id",
+    {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        name: "3D-Cartoon-Studio",
+        mimeType: "application/vnd.google-apps.folder"
+      })
+    }
+  );
+
+  if (!made.ok) {
+    throw new Error("Drive folder create failed: " + await made.text());
+  }
+
+  driveFolderId = (await made.json()).id;
+  return driveFolderId;
+}
+
+async function refreshDriveCharacters() {
+  const folder = await ensureDriveFolder();
+
+  const q = encodeURIComponent(
+    "'" + folder + "' in parents and trashed=false"
+  );
+
+  const response = await driveRequest(
+    "https://www.googleapis.com/drive/v3/files?q=" +
+    q + "&fields=files(id,name,mimeType,size)&pageSize=100&orderBy=name"
+  );
+
+  if (!response.ok) {
+    throw new Error("Library load failed: " + await response.text());
+  }
+
+  const data = await response.json();
+  const select = $("driveCharacters");
+
+  select.replaceChildren();
+
+  if (!data.files?.length) {
+    select.add(new Option("No saved characters yet", ""));
+    $("driveLoad").disabled = true;
+    $("driveDelete").disabled = true;
+    return;
+  }
+
+  data.files.forEach(file => {
+    select.add(new Option(file.name, file.id));
+  });
+
+  $("driveLoad").disabled = false;
+  $("driveDelete").disabled = false;
+}
+
+async function uploadCharacterToDrive() {
+  if (!driveAccessToken) await getDriveToken();
+
+  if (!currentCharacterFile) {
+    throw new Error("Pehle GLB/GLTF character import karo.");
+  }
+
+  const folder = await ensureDriveFolder();
+  const file = currentCharacterFile;
+
+  const metadata = {
+    name: file.name,
+    mimeType: file.type || "model/gltf-binary",
+    parents: [folder]
+  };
+
+  const boundary = "----3DStudioBoundary";
+
+  const body = new Blob([
+    "--" + boundary + "\r\n" +
+    "Content-Type: application/json; charset=UTF-8\r\n\r\n" +
+    JSON.stringify(metadata) + "\r\n" +
+
+    "--" + boundary + "\r\n" +
+    "Content-Type: " + (file.type || "application/octet-stream") +
+    "\r\n\r\n",
+
+    file,
+
+    "\r\n--" + boundary + "--"
+  ]);
+
+  const response = await driveRequest(
+    "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "multipart/related; boundary=" + boundary
+      },
+      body
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error("Upload failed: " + await response.text());
+  }
+
+  const saved = await response.json();
+
+  await refreshDriveCharacters();
+
+  driveStatus("Saved successfully: " + saved.name);
+}
+
+async function loadCharacterFromDrive() {
+  const id = $("driveCharacters").value;
+
+  if (!id) throw new Error("Character select karo.");
+
+  const response = await driveRequest(
+    "https://www.googleapis.com/drive/v3/files/" +
+    encodeURIComponent(id) + "?alt=media"
+  );
+
+  if (!response.ok) {
+    throw new Error("Download failed: " + await response.text());
+  }
+
+  const blob = await response.blob();
+
+  const name =
+    $("driveCharacters").selectedOptions[0]?.textContent ||
+    "DriveCharacter.glb";
+
+  const file = new File([blob], name, {
+    type: name.toLowerCase().endsWith(".gltf")
+      ? "model/gltf+json"
+      : "model/gltf-binary"
+  });
+
+  importAnimeCharacter(file);
+}
+
+async function deleteDriveCharacter() {
+  const id = $("driveCharacters").value;
+
+  if (!id) throw new Error("Character select karo.");
+
+  const response = await driveRequest(
+    "https://www.googleapis.com/drive/v3/files/" +
+    encodeURIComponent(id),
+    {method: "DELETE"}
+  );
+
+  if (!response.ok && response.status !== 204) {
+    throw new Error("Delete failed: " + await response.text());
+  }
+
+  await refreshDriveCharacters();
+  driveStatus("Character deleted from Drive.");
+}
+
+function bindDriveButton(id, task) {
+  $(id).addEventListener("click", async () => {
+    try {
+      driveStatus("Please wait...");
+      await task();
+    } catch (error) {
+      console.error(error);
+      driveStatus(error.message);
+    }
+  });
+}
+
+bindDriveButton("driveConnect", async () => {
+  await getDriveToken();
+  await refreshDriveCharacters();
+  $("driveConnect").textContent = "Google Drive Connected";
+  driveStatus("Drive connected successfully.");
+});
+
+bindDriveButton("driveUpload", uploadCharacterToDrive);
+
+bindDriveButton("driveRefresh", async () => {
+  await refreshDriveCharacters();
+  driveStatus("Library refreshed.");
+});
+
+bindDriveButton("driveLoad", loadCharacterFromDrive);
+
+bindDriveButton("driveDelete", async () => {
+  if (!confirm("Selected character permanently delete karein?")) return;
+  await deleteDriveCharacter();
+});
+
 function importAnimeCharacter(file){
  if(!file)return;
+ currentCharacterFile = file;
+ $("driveUpload").disabled = !driveAccessToken;
+
  if(!/\.(glb|gltf)$/i.test(file.name)){
   msg("Sirf .glb ya .gltf 3D model select karo.");
   return;

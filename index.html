@@ -51,6 +51,25 @@
           <input id="characterFile" type="file" accept=".glb,.gltf" hidden>
           <button id="importCharacter" class="wide">📂 Import 3D Character</button>
           <p id="modelStatus" class="message">No external character loaded.</p>
+
+          <div style="padding:12px;border:1px solid #456080;border-radius:12px;margin:12px 0">
+            <h3>Google Drive Character Library</h3>
+            <p>Save and reuse your GLB / GLTF characters.</p>
+            <div class="row">
+              <button id="driveConnect">Connect Google Drive</button>
+              <button id="driveUpload" disabled>Save Character</button>
+            </div>
+            <div class="row">
+              <button id="driveRefresh" disabled>Refresh Library</button>
+              <button id="driveLoad" disabled>Load Selected</button>
+              <button id="driveDelete" disabled>Delete</button>
+            </div>
+            <select id="driveCharacters" style="width:100%;margin-top:8px">
+              <option value="">Connect Google Drive first</option>
+            </select>
+            <p id="driveStatus">Google Drive not connected.</p>
+          </div>
+
           <p>Note: Walking, dancing, clapping jaise actions ke liye model ke andar animation clips hone chahiye.</p>
         </div>
         <label>Shirt colour <input id="shirt" type="color" value="#e78339"></label>
@@ -69,6 +88,7 @@
   </section>
   <footer>Three.js • Procedural 3D cartoon world • 16:9 recording • Original characters</footer>
 </main>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script type="importmap">
 {
   "imports": {
