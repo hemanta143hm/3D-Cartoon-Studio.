@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#08111f">
+  <meta name="description" content="Mobile-first interactive 3D cartoon studio with scene recording.">
+  <title>3D Cartoon Studio V3</title>
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+<main class="app">
+  <header class="topbar">
+    <div><p class="eyebrow">MOBILE CARTOON CREATOR</p><h1>🎬 3D Cartoon Studio <span>V3</span></h1></div>
+    <div class="status" id="engineStatus">Starting 3D engine…</div>
+  </header>
+
+  <section class="workspace">
+    <div class="stage-wrap">
+      <div id="stage" class="stage" aria-label="Interactive 3D cartoon world">
+        <div class="stage-hud"><span id="worldLabel">🌳 Cartoon Village</span><span id="cameraLabel">🎮 Game Camera</span></div>
+        <div class="record-tools">
+          <span id="recordTimer">00:00</span>
+          <button id="recordBtn" class="record-btn" type="button">● Record</button>
+          <button id="stopRecordBtn" type="button" disabled>■ Stop & Save</button>
+        </div>
+        <div id="loading" class="loading">Building your cartoon world…</div>
+      </div>
+      <div class="stage-help">☝️ Drag to rotate · Pinch to zoom · Tap a hero to select</div>
+    </div>
+
+    <aside class="controls" id="controls">
+      <section class="panel">
+        <div class="panel-heading"><h2>🌍 World & Camera</h2><span class="mini-tag">SCENE</span></div>
+        <div class="button-row">
+          <button class="world-btn" data-world="city">🏙️ City</button>
+          <button class="world-btn active" data-world="village">🌳 Village</button>
+          <button class="world-btn" data-world="both">🌎 Both</button>
+        </div>
+        <div class="button-row">
+          <button id="cameraMode">🎥 Movie camera</button>
+          <button id="resetCamera">↻ Reset view</button>
+        </div>
+        <div class="button-row">
+          <button id="zoomIn">＋ Zoom</button><button id="zoomOut">－ Zoom</button><button id="followBtn">👁 Follow hero: Off</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading"><h2>🧍 Characters & Actions</h2><span class="mini-tag">ACT</span></div>
+        <div class="button-row">
+          <button class="character-btn active" data-character="0">😎 Hero 1</button>
+          <button class="character-btn" data-character="1">🤠 Hero 2</button>
+        </div>
+        <h3>Movement & expressions</h3>
+        <div class="action-grid">
+          <button data-action="walk">🚶 Walk</button><button data-action="run">🏃 Run</button><button data-action="dance">💃 Dance</button>
+          <button data-action="jump">⬆️ Jump</button><button data-action="sit">🪑 Sit</button><button data-action="wave">👋 Wave</button>
+          <button data-action="talk">🗣️ Talk</button><button data-action="laugh">😂 Laugh</button><button data-action="stop">⏹ Stop</button>
+        </div>
+        <h3>Move selected hero</h3>
+        <div class="movement">
+          <span></span><button data-move="forward">⬆️</button><span></span>
+          <button data-move="left">⬅️</button><button data-move="back">⬇️</button><button data-move="right">➡️</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading"><h2>🎭 Scene & Dialogue</h2><span class="mini-tag">CREATE</span></div>
+        <button class="wide" id="autoMove">▶ Start automatic movement</button>
+        <button class="wide" id="conversation">💬 Make both characters talk</button>
+        <label for="dialogue">Dialogue for selected character</label>
+        <textarea id="dialogue" rows="2">Namaste dost! Aaj kya adventure karein?</textarea>
+        <div class="button-row"><button id="speak">🗨️ Say dialogue</button><button id="voiceToggle">🔇 Voice off</button></div>
+        <p class="message" id="message" aria-live="polite">Ready. Select a character and choose an action.</p>
+      </section>
+      <p class="record-note">Recording captures the 3D viewport only. Each scene can be recorded separately and saved to your device.</p>
+    </aside>
+  </section>
+  <footer>Three.js · Original procedural characters · Mobile-first scene creator</footer>
+</main>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
