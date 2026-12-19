@@ -1,28 +1,36 @@
-# 3D Cartoon Studio V5
+# 3D Cartoon Studio V6
 
-Mobile-first interactive 3D cartoon playground built with HTML, CSS, JavaScript and Three.js.
+A browser-based 3D cartoon playground using Three.js.
 
-## V5 features
-- Two selectable procedural 3D cartoon characters.
-- Village, city and beach environments.
-- Walk, run, dance, jump, wave, talk, laugh, clap, cheer, bow, think, sneak, sleep and spin actions.
-- Simple mouth movement while speaking (visual lip-sync approximation).
-- Hindi speech using the browser's SpeechSynthesis voice when available.
-- Happy, sad, angry and surprised expression controls.
-- Shirt, skin and hair colour customization.
-- Character-to-character dialogue sequence.
-- Camera rotate, zoom, follow and movie camera modes.
-- WebM recording of the 3D viewport (browser support required).
+## V6 updates
+- 16:9 preview stage.
+- 16:9 WebM recording at selectable 480p, 720p, or 1080p, 30 FPS where supported.
+- Mouse wheel, drag, mobile pinch zoom, and zoom buttons.
+- Procedural village with houses, roof shapes, windows, doors, paths, trees, crop rows, and fence details.
+- City and beach scenes.
+- Two customizable original cartoon characters.
+- Walk, run, dance, jump, wave, talk, laugh, clap, cheer, bow, think, sneak, sleep, spin.
+- Four facial expressions and browser Hindi speech synthesis.
+- Two-character conversation and auto-walk.
+- Camera follow and cinematic view.
 
-## Run locally
-Serve this folder over HTTP; ES modules do not run reliably from a file:// URL:
+## Run
+Serve the folder over HTTP (ES modules require a server):
 ```bash
 python -m http.server 8000
 ```
-Open http://localhost:8000.
+Open `http://localhost:8000`.
 
 ## Cloudflare Pages
-Framework preset: None. Build command: `exit 0`. Build output directory: `/` when the project root is this folder. No build step is required.
+Framework preset: None
+Build command: `exit 0`
+Build output directory: `/` (repository root)
+No build step required.
 
 ## Notes
-Three.js is loaded from jsDelivr, so internet access is required. Speech voice availability depends on the device/browser. Lip-sync is a procedural mouth animation, not phoneme-accurate AI lip-sync. Recording captures the 3D canvas only and usually downloads WebM.
+- Three.js loads from jsDelivr, so an internet connection is needed.
+- Recording exports WebM; support and playback depend on the browser.
+- The recording captures the 3D scene canvas. It does not mix microphone audio.
+- Hindi voice availability depends on the device's installed browser voices.
+- Character lip movement is procedural, not phoneme-accurate AI lip sync.
+- Characters and environments are original procedural assets, not copies of existing TV characters.
