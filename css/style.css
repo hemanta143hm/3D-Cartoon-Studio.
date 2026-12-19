@@ -24,3 +24,18 @@ textarea{width:100%;resize:vertical;background:#0d1726;color:var(--text);border:
 .message{font-size:11px;color:#c7e2ff;background:#0d1a2a;border-radius:8px;padding:8px;min-height:32px}
 footer{text-align:center}
 @media(max-width:850px){.app{padding:7px;gap:7px}.workspace{display:flex;flex-direction:column;gap:7px}.stage-column{width:100%}.stage-frame{max-height:none}.controls{width:100%;grid-template-columns:1fr}.panel{padding:9px}.record-tools{top:42px;right:6px;gap:4px}.record-tools button,.record-tools select{min-height:29px;padding:5px 6px;font-size:10px}.hud{top:6px;left:6px;right:6px}.hud span{font-size:10px;padding:5px 7px}button{padding:7px 5px;font-size:10px}.help{font-size:10px}footer{padding-bottom:8px}}
+
+/* V6.1 mobile sticky preview patch */
+@media(max-width:850px){
+  .stage-column{
+    position:sticky;
+    top:env(safe-area-inset-top,0px);
+    z-index:30;
+    width:100%;
+    background:#08111f;
+    padding:5px 0 4px;
+    box-shadow:0 8px 18px #0008;
+  }
+  .stage-frame{width:100%;aspect-ratio:16/9;}
+  .record-tools{max-width:calc(100% - 12px);}
+}
