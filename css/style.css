@@ -9,7 +9,7 @@ h1{font-size:clamp(18px,3vw,28px);margin:0}h1 span{font-size:.55em;background:#2
 .stage-column{min-width:0}.stage-frame{width:100%;aspect-ratio:16/9;max-height:calc(100dvh - 130px);border-radius:17px;overflow:hidden;border:1px solid #3b5576;background:#88bfe2;box-shadow:0 14px 40px #0005}
 .stage{width:100%;height:100%;position:relative;overflow:hidden}.stage canvas{display:block;width:100%;height:100%;touch-action:none}
 .hud{position:absolute;z-index:2;top:9px;left:9px;right:9px;display:flex;justify-content:space-between;pointer-events:none}.hud span,.record-tools span{font-size:11px;background:#10243ddd;border:1px solid #ffffff30;padding:6px 9px;border-radius:8px}
-.record-tools{position:absolute;z-index:4;top:45px;right:9px;display:flex;gap:6px;align-items:center}.record-tools button,.record-tools select{padding:7px 9px;font-size:11px}.record{background:#a51f36!important}
+.record-tools{position:relative;z-index:5;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;width:100%;margin-top:8px;padding:9px;background:#142238;border:1px solid #38516f;border-radius:12px;box-shadow:0 5px 16px #0004}.record-tools button,.record-tools select{padding:8px 12px;font-size:12px;min-height:38px}.record{background:#a51f36!important}
 .loading{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:linear-gradient(#85c5ef,#d3e9f8 65%,#7eb568 65%);color:#18324a;font-weight:750}
 .help,footer{color:var(--muted);font-size:11px;margin:6px 2px}.controls{display:grid;gap:9px;align-content:start;min-width:0}
 .panel{background:linear-gradient(145deg,var(--panel),#101b2c);border:1px solid var(--line);border-radius:13px;padding:11px}
@@ -23,7 +23,7 @@ label{display:flex;justify-content:space-between;align-items:center;color:var(--
 textarea{width:100%;resize:vertical;background:#0d1726;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:9px}
 .message{font-size:11px;color:#c7e2ff;background:#0d1a2a;border-radius:8px;padding:8px;min-height:32px}
 footer{text-align:center}
-@media(max-width:850px){.app{padding:7px;gap:7px}.workspace{display:flex;flex-direction:column;gap:7px}.stage-column{width:100%}.stage-frame{max-height:none}.controls{width:100%;grid-template-columns:1fr}.panel{padding:9px}.record-tools{top:42px;right:6px;gap:4px}.record-tools button,.record-tools select{min-height:29px;padding:5px 6px;font-size:10px}.hud{top:6px;left:6px;right:6px}.hud span{font-size:10px;padding:5px 7px}button{padding:7px 5px;font-size:10px}.help{font-size:10px}footer{padding-bottom:8px}}
+@media(max-width:850px){.app{padding:7px;gap:7px}.workspace{display:flex;flex-direction:column;gap:7px}.stage-column{width:100%}.stage-frame{max-height:none}.controls{width:100%;grid-template-columns:1fr}.panel{padding:9px}.record-tools{position:relative;top:auto;right:auto;gap:6px;margin-top:7px;padding:7px}.record-tools button,.record-tools select{min-height:36px;padding:7px 9px;font-size:11px}.hud{top:6px;left:6px;right:6px}.hud span{font-size:10px;padding:5px 7px}button{padding:7px 5px;font-size:10px}.help{font-size:10px}footer{padding-bottom:8px}}
 
 /* V6.1 mobile sticky preview patch */
 @media(max-width:850px){
@@ -38,4 +38,71 @@ footer{text-align:center}
   }
   .stage-frame{width:100%;aspect-ratio:16/9;}
   .record-tools{max-width:calc(100% - 12px);}
+}
+
+/* V11: Mobile recording controls above full 3D preview */
+.stage-column{
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+}
+
+.record-tools{
+  order:0;
+  position:relative !important;
+  inset:auto !important;
+  width:100%;
+  max-width:100%;
+  margin:0 0 8px;
+  padding:8px;
+  display:flex;
+  flex-wrap:nowrap;
+  justify-content:center;
+  align-items:center;
+  gap:7px;
+  background:#142238;
+  border:1px solid #38516f;
+  border-radius:12px;
+}
+
+.stage-frame{
+  order:1;
+  width:100%;
+  aspect-ratio:16/9;
+}
+
+.help{order:2}
+
+@media(max-width:850px){
+  .stage-column{
+    position:relative !important;
+    top:auto !important;
+    z-index:1;
+    padding:0;
+    box-shadow:none;
+    background:transparent;
+  }
+
+  .record-tools{
+    position:relative !important;
+    top:auto !important;
+    right:auto !important;
+    width:100%;
+    max-width:100%;
+    margin:0 0 7px;
+    gap:5px;
+    padding:6px;
+  }
+
+  .record-tools button,
+  .record-tools select{
+    min-height:36px;
+    padding:6px 8px;
+    font-size:11px;
+  }
+
+  .stage-frame{
+    max-height:calc(100dvh - 190px);
+    aspect-ratio:16/9;
+  }
 }
