@@ -3,6 +3,8 @@ import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/
 const $=id=>document.getElementById(id),stage=$("stage");
 let scene,camera,renderer,clock,heroes=[],selected=0,world="village",follow=false,movie=false,auto=false,voice=true,recorder=null,recStream=null,chunks=[],timer=null,recording=false;
 let importedRoot=null, importedMixer=null, importedClips=[], importedActive=false;
+let joystickX=0,joystickY=0,joystickRun=false,joystickPointer=null;
+
 const GOOGLE_CLIENT_ID = "155339545430-bk24304fppv153s7hsdemnmcbns55dh2.apps.googleusercontent.com";
 let driveAccessToken = null;
 let driveFolderId = null;
@@ -215,15 +217,385 @@ function makeHero(x,shirt,skin,hair,style="boy"){
   talkUntil:0,base:{shirt,skin,hair},style
  };
 }
+
+function decorateCharacter(h,name){
+ const b=h.body;
+ const M=c=>new THREE.MeshToonMaterial({color:c});
+
+ function part(g,c,x=0,y=0,z=0,sx=1,sy=1,sz=1){
+  const o=new THREE.Mesh(g,M(c));
+  o.position.set(x,y,z);
+  o.scale.set(sx,sy,sz);
+  o.castShadow=true;
+  o.receiveShadow=true;
+  b.add(o);
+  return o;
+ }
+ function box(x,y,z,w,ht,d,c){
+  return part(new THREE.BoxGeometry(w,ht,d),c,x,y,z);
+ }
+ function ball(x,y,z,sx,sy,sz,c){
+  return part(new THREE.SphereGeometry(1,24,16),c,x,y,z,sx,sy,sz);
+ }
+ function cone(x,y,z,r,ht,c){
+  return part(new THREE.ConeGeometry(r,ht,8),c,x,y,z);
+ }
+ function ring(x,y,z,r,t,c){
+  return part(new THREE.TorusGeometry(r,t,8,24),c,x,y,z);
+ }
+
+ const gold="#f7c948", white="#fffaf7";
+ const dark="#292638", silver="#aebbc5";
+
+ // Different face proportions
+ const faceShapes={
+  "Chotu":[.88,.91,.95],
+  "Dadaji":[1.08,1.04,1],
+  "Robo":[1.02,1.02,.95],
+  "King Rey":[1.05,1.10,1],
+  "Fufu":[1.08,.94,1.05],
+  "Luma":[.96,1.08,1]
+ };
+ if(faceShapes[name]){
+  const a=faceShapes[name];
+  h.head.scale.set(
+   h.head.scale.x*a[0],
+   h.head.scale.y*a[1],
+   h.head.scale.z*a[2]
+  );
+ }
+
+ const eyeColors={
+  "Luma":"#a56de2",
+  "Robo":"#39e8ff",
+  "Kaito":"#e8e8ff",
+  "Queen Mira":"#a75bd1",
+  "Fufu":"#d88928"
+ };
+ if(eyeColors[name]){
+  h.eyes.forEach(e=>e.material.color.set(eyeColors[name]));
+ }
+
+ // DOCTOR TARA
+ if(name==="Dr Tara"){
+  box(-.18,-.18,.29,.18,.53,.075,white);
+  box(.18,-.18,.29,.18,.53,.075,white);
+  box(0,-.18,.34,.08,.48,.025,"#dce9f2");
+  const st=ring(0,-.10,.405,.115,.018,"#344e68");
+  st.rotation.z=Math.PI/2;
+  ball(0,-.30,.41,.045,.045,.025,silver);
+  box(.27,.02,.36,.10,.12,.035,"#4f9bda");
+  ball(.20,1.48,-.12,.15,.15,.15,h.base.hair);
+  h.root.scale.set(1.02,1.04,1.02);
+ }
+
+ // POLICE / GUARD VEER
+ if(name==="Veer"){
+  box(0,-.20,.32,.72,.15,.06,"#182f43");
+  box(0,-.04,.35,.16,.17,.04,gold);
+  const cap=part(new THREE.CylinderGeometry(.37,.39,.12,24),"#183c4a",0,1.52,0);
+  ball(0,1.58,.02,.32,.08,.32,"#183c4a");
+  ball(0,1.52,.39,.07,.07,.025,gold);
+  box(0,-.46,.31,.65,.08,.04,"#172d39");
+ }
+
+ // KING REY
+ if(name==="King Rey"){
+  box(0,-.20,.32,.70,.56,.09,"#a72e43");
+  box(0,-.45,.37,.70,.08,.06,gold);
+  part(new THREE.CylinderGeometry(.30,.34,.13,24),gold,0,1.53,0);
+  for(let i=-2;i<=2;i++){
+   cone(i*.12,1.70,.01,.10,.28,gold);
+  }
+  ball(0,1.78,.02,.07,.07,.07,"#e84d62");
+  ball(-.27,-.05,.38,.07,.07,.04,gold);
+  ball(.27,-.05,.38,.07,.07,.04,gold);
+  h.root.scale.y=1.08;
+ }
+
+ // QUEEN MIRA
+ if(name==="Queen Mira"){
+  box(0,-.30,.32,.72,.48,.09,"#a84385");
+  box(0,-.53,.32,.86,.18,.10,"#d96aab");
+  part(new THREE.CylinderGeometry(.29,.34,.12,24),gold,0,1.53,0);
+  for(let i=-1;i<=1;i++){
+   cone(i*.17,1.68,.01,.11,.25,gold);
+  }
+  ball(0,1.76,.03,.065,.07,.06,"#f7d45b");
+  ring(0,-.02,.39,.15,.025,gold);
+  ball(-.32,.13,.32,.08,.09,.06,gold);
+  ball(.32,.13,.32,.08,.09,.06,gold);
+ }
+
+ // ROBOT
+ if(name==="Robo"){
+  box(0,-.20,.33,.58,.47,.10,"#78939d");
+  box(0,-.20,.39,.34,.22,.035,"#243c4b");
+  ball(-.15,.99,.47,.10,.09,.045,"#40edff");
+  ball(.15,.99,.47,.10,.09,.045,"#40edff");
+  box(0,.70,.48,.25,.045,.035,"#263a49");
+  cone(0,1.68,0,.09,.30,"#8deaff");
+  ball(0,1.84,0,.08,.08,.08,"#42e8ff");
+  ball(-.43,-.05,0,.15,.18,.15,silver);
+  ball(.43,-.05,0,.15,.18,.15,silver);
+  h.root.scale.set(1.08,1.08,1.08);
+ }
+
+ // NINJA KAITO
+ if(name==="Kaito"){
+  box(0,.74,.49,.48,.17,.07,"#161923");
+  box(0,1.30,.44,.78,.09,.07,"#b52f42");
+  ball(.31,1.31,.47,.06,.06,.05,gold);
+  box(-.25,-.15,.32,.16,.38,.07,"#20232c");
+  box(.25,-.15,.32,.16,.38,.07,"#20232c");
+  box(0,-.50,.32,.58,.09,.07,"#b52f42");
+  h.root.scale.set(.98,1.03,.98);
+ }
+
+ // FOX FUFU
+ if(name==="Fufu"){
+  cone(-.34,1.57,0,.19,.52,"#b65c23");
+  cone(.34,1.57,0,.19,.52,"#b65c23");
+  cone(-.34,1.58,.10,.10,.30,"#f4b5a0");
+  cone(.34,1.58,.10,.10,.30,"#f4b5a0");
+  ball(0,.77,.49,.19,.13,.13,"#fff0db");
+  ball(0,.80,.60,.055,.045,.04,"#34252b");
+  const tail=ball(0,-.39,-.48,.16,.40,.16,"#d97b2c");
+  tail.rotation.x=-.65;
+  ball(0,-.65,-.63,.17,.15,.17,"#fff1db");
+  h.root.scale.set(1.04,1.04,1.04);
+ }
+
+ // DADAJI
+ if(name==="Dadaji"){
+  ball(-.12,.76,.49,.14,.055,.07,"#eeeeee");
+  ball(.12,.76,.49,.14,.055,.07,"#eeeeee");
+  for(const x of [-.22,.22]){
+   ring(x,1.0,.48,.12,.014,"#554b42");
+  }
+  box(0,1.0,.47,.12,.025,.025,"#554b42");
+  h.root.scale.set(1.08,1.04,1.05);
+ }
+
+ // ARJUN - HERO ARMOUR
+ if(name==="Arjun"){
+  box(0,-.18,.34,.66,.48,.08,"#a52b36");
+  for(const x of [-.39,.39]){
+   ball(x,.02,0,.16,.18,.17,"#b8c4d0");
+  }
+  box(0,-.47,.34,.65,.09,.06,gold);
+  ball(0,-.12,.41,.10,.11,.05,gold);
+ }
+
+ // ZAYAN - DARK ADVENTURE ARMOUR
+ if(name==="Zayan"){
+  box(0,-.17,.34,.68,.43,.08,"#34204f");
+  box(0,-.44,.35,.65,.09,.06,"#8d62c7");
+  for(const x of [-.39,.39]){
+   ball(x,.01,0,.15,.16,.15,"#554075");
+  }
+ }
+
+ // AIRA - HEROINE OUTFIT
+ if(name==="Aira"){
+  box(0,-.22,.32,.68,.44,.08,"#9f1730");
+  box(0,-.49,.32,.78,.12,.08,"#e6a2b0");
+  ball(0,.04,.39,.10,.10,.05,gold);
+  ring(0,-.04,.40,.13,.018,gold);
+ }
+
+ // LUMA - FAIRY
+ if(name==="Luma"){
+  ball(-.48,.02,-.16,.30,.43,.07,"#d8c6ff");
+  ball(.48,.02,-.16,.30,.43,.07,"#d8c6ff");
+  ball(-.48,.02,-.22,.19,.30,.04,"#f5d8ff");
+  ball(.48,.02,-.22,.19,.30,.04,"#f5d8ff");
+  ball(0,1.52,.02,.10,.10,.10,"#f7dc69");
+  h.root.scale.set(.96,1.05,.96);
+ }
+
+ // STUDENT BACKPACKS
+ if(["Anaya","Rohan","Kiara","Nisha","Dev","Chotu"].includes(name)){
+  box(0,-.10,-.35,.40,.42,.20,
+   name==="Chotu"?"#f08b35":"#344e85");
+  ball(0,-.10,-.46,.09,.09,.04,gold);
+  box(0,-.46,.31,.55,.07,.04,"#f3d48b");
+ }
+
+ // MOTHER
+ if(name==="Mother"){
+  ring(0,.04,.37,.14,.025,"#e8b95c");
+  ball(0,.04,.38,.06,.06,.035,"#e8b95c");
+  box(0,-.48,.30,.75,.12,.05,"#f4a6bd");
+ }
+
+ // FATHER
+ if(name==="Father"){
+  box(0,-.46,.31,.65,.09,.06,"#243c58");
+  ring(-.22,1.0,.47,.11,.014,"#4b5362");
+  ring(.22,1.0,.47,.11,.014,"#4b5362");
+  box(0,1.0,.47,.12,.02,.02,"#4b5362");
+ }
+
+ // ROHAN GLASSES
+ if(name==="Rohan"){
+  ring(-.22,1.0,.48,.12,.014,dark);
+  ring(.22,1.0,.48,.12,.014,dark);
+  box(0,1.0,.48,.13,.025,.02,dark);
+ }
+
+ // NISHA HAIR CLIP
+ if(name==="Nisha"){
+  ball(.42,1.34,.24,.10,.07,.05,"#f8d45c");
+  ball(.42,1.34,.24,.045,.045,.035,"#fff0c0");
+ }
+
+ // DEV - TECH STUDENT
+ if(name==="Dev"){
+  box(0,-.17,.35,.55,.35,.07,"#365d82");
+  box(0,-.16,.40,.22,.13,.025,"#9bd4ed");
+  box(0,-.48,.31,.60,.08,.05,"#243b55");
+ }
+
+ // KIARA - BOW
+ if(name==="Kiara"){
+  ball(-.42,1.37,.20,.13,.09,.07,"#ef659f");
+  ball(-.28,1.37,.20,.13,.09,.07,"#ef659f");
+  ball(-.35,1.37,.26,.06,.06,.04,gold);
+ }
+
+ // FATHER AND MOTHER GET UNIQUE BODY PROPORTIONS
+ if(name==="Father") h.root.scale.set(1.08,1.05,1.08);
+ if(name==="Mother") h.root.scale.set(1.02,1.04,1.02);
+}
+
 function resize(){if(!renderer||recording)return;const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
 function init(){scene=new THREE.Scene();scene.background=new THREE.Color("#94c9ee");scene.fog=new THREE.Fog("#94c9ee",95,190);camera=new THREE.PerspectiveCamera(46,16/9,.1,250);camera.position.set(18,13,25);renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;stage.appendChild(renderer.domElement);scene.add(new THREE.HemisphereLight("#eaf7ff","#68794c",2.0));const sun=new THREE.DirectionalLight("#fff0d5",2.6);sun.position.set(-22,32,16);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);
-scene.userData.worlds={village:buildWorld("village"),city:buildWorld("city"),beach:buildWorld("beach")};scene.userData.worlds.city.visible=false;scene.userData.worlds.beach.visible=false;heroes=[makeHero(-3.0,"#ff9b62","#f3c5a4","#593b35","boy"),makeHero(-1.0,"#82b9f2","#e9b99a","#49352b","boy"),makeHero(1.0,"#f28eb5","#f5c9b5","#57364b","girl"),makeHero(3.0,"#a78be8","#dca987","#3d2c3e","girl")];clock=new THREE.Clock();resize();new ResizeObserver(resize).observe(stage);gestures();$("loading").remove();$("status").textContent="● Studio ready";animate()}
-function gestures(){let down=false,moved=false,lastX=0,lastY=0,pinchStart=0;const ray=new THREE.Raycaster(),p=new THREE.Vector2();renderer.domElement.addEventListener("pointerdown",e=>{down=true;moved=false;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener("pointermove",e=>{if(!down)return;let dx=e.clientX-lastX,dy=e.clientY-lastY;if(Math.abs(dx)+Math.abs(dy)>3)moved=true;lastX=e.clientX;lastY=e.clientY;camera.position.applyAxisAngle(new THREE.Vector3(0,1,0),-dx*.008);camera.position.y=THREE.MathUtils.clamp(camera.position.y+dy*.035,3,42);camera.lookAt(0,0,0)});renderer.domElement.addEventListener("pointerup",e=>{down=false;if(moved)return;const r=renderer.domElement.getBoundingClientRect();p.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(p,camera);const hits=ray.intersectObjects(heroes.map(h=>h.root),true);if(hits.length){let o=hits[0].object;while(o&&!heroes.some(h=>h.root===o))o=o.parent;let n=heroes.findIndex(h=>h.root===o);if(n>=0)selectHero(n)}});renderer.domElement.addEventListener("wheel",e=>zoom(e.deltaY>0?1.09:.92),{passive:true});
+scene.userData.worlds={village:buildWorld("village"),city:buildWorld("city"),beach:buildWorld("beach")};scene.userData.worlds.city.visible=false;scene.userData.worlds.beach.visible=false;heroes=[
+makeHero(-3.0,"#ff9b62","#f3c5a4","#593b35","boy"),
+makeHero(-1.0,"#82b9f2","#e9b99a","#49352b","boy"),
+makeHero(1.0,"#f28eb5","#f5c9b5","#57364b","girl"),
+makeHero(3.0,"#a78be8","#dca987","#3d2c3e","girl")
+];
+
+const extraCharacters=[
+["Arjun","#e63946","#e9b99a","#20243a","boy"],
+["Anaya","#277da1","#f5c9b5","#174a78","girl"],
+["Rohan","#43aa8b","#e9b99a","#382d25","boy"],
+["Kiara","#f9c74f","#f5c9b5","#6a356e","girl"],
+["Zayan","#533483","#dca987","#171525","boy"],
+["Luma","#b8a1ff","#ffe0d6","#f4a7d8","girl"],
+["Dadaji","#a9a9a9","#dca987","#eeeeee","boy"],
+["Mother","#e76f9a","#f5c9b5","#40243c","girl"],
+["Father","#457b9d","#dca987","#342b28","boy"],
+["Chotu","#f4d35e","#f3c5a4","#754c24","boy"],
+["Nisha","#ff8fab","#f5c9b5","#35204a","girl"],
+["Dev","#577590","#e9b99a","#252b3a","boy"],
+["Dr Tara","#f1f5f9","#f5c9b5","#55334c","girl"],
+["Veer","#264653","#dca987","#252525","boy"],
+["King Rey","#d4a017","#e9b99a","#38251b","boy"],
+["Queen Mira","#b565a7","#f5c9b5","#402044","girl"],
+["Robo","#a8dadc","#d9e5e8","#52666b","boy"],
+["Kaito","#343a40","#e9b99a","#151515","boy"],
+["Aira","#c1121f","#f5c9b5","#39243b","girl"],
+["Fufu","#e9a23b","#f7d6ad","#a64b20","boy"]
+];
+
+extraCharacters.forEach((c,i)=>{
+ const x=((i%5)-2)*2.4;
+ const z= -5-Math.floor(i/5)*2.2;
+ const h=makeHero(x,c[1],c[2],c[3],c[4]);
+ h.name=c[0];
+ decorateCharacter(h,c[0]);
+ h.root.position.z=z;
+ heroes.push(h);
+});
+
+heroes.forEach(h=>{h.onMap=false;h.root.visible=false;});
+heroes[0].onMap=true;
+heroes[0].root.visible=true;
+selected=0;
+renderMapCharacters();
+updateCharacterStore();
+setupJoystick();clock=new THREE.Clock();resize();new ResizeObserver(resize).observe(stage);gestures();$("loading").remove();$("status").textContent="● Studio ready";animate()}
+function gestures(){let down=false,moved=false,lastX=0,lastY=0,pinchStart=0;const ray=new THREE.Raycaster(),p=new THREE.Vector2();renderer.domElement.addEventListener("pointerdown",e=>{down=true;moved=false;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener("pointermove",e=>{if(!down)return;let dx=e.clientX-lastX,dy=e.clientY-lastY;if(Math.abs(dx)+Math.abs(dy)>3)moved=true;lastX=e.clientX;lastY=e.clientY;camera.position.applyAxisAngle(new THREE.Vector3(0,1,0),-dx*.008);camera.position.y=THREE.MathUtils.clamp(camera.position.y+dy*.035,3,42);camera.lookAt(0,0,0)});renderer.domElement.addEventListener("pointerup",e=>{down=false;if(moved)return;const r=renderer.domElement.getBoundingClientRect();p.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(p,camera);const hits=ray.intersectObjects(heroes.filter(h=>h.onMap).map(h=>h.root),true);if(hits.length){let o=hits[0].object;while(o&&!heroes.some(h=>h.root===o))o=o.parent;let n=heroes.findIndex(h=>h.root===o);if(n>=0)selectHero(n)}});renderer.domElement.addEventListener("wheel",e=>zoom(e.deltaY>0?1.09:.92),{passive:true});
 let lastDist=0;renderer.domElement.addEventListener("touchstart",e=>{if(e.touches.length===2){lastDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY)}},{passive:true});renderer.domElement.addEventListener("touchmove",e=>{if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(lastDist)zoom(d>lastDist?.97:1.03);lastDist=d}},{passive:true})}
 function zoom(f){camera.position.multiplyScalar(f);camera.position.clampLength(7,100);camera.lookAt(0,0,0)}
 function msg(t){$("message").textContent=t}
-function selectHero(i){if(importedRoot){importedRoot.visible=false;importedActive=false}heroes.forEach(h=>h.root.visible=true);selected=i;document.querySelectorAll(".hero").forEach((b,n)=>b.classList.toggle("active",n===i));let h=heroes[i];$("shirt").value=h.base.shirt;$("skin").value=h.base.skin;$("hair").value=h.base.hair;msg(`Hero ${i+1} selected.`)}
+
+function renderMapCharacters(){
+ const box=$("mapCharacters");
+ if(!box)return;
+ const active=heroes.filter(h=>h.onMap);
+ if(!active.length){
+  box.innerHTML="<p>No characters on map. Add characters from Store.</p>";
+  return;
+ }
+ box.innerHTML=active.map(h=>{
+  const i=heroes.indexOf(h);
+  return `<div class="map-character-row">
+   <button class="map-hero ${i===selected?"active":""}" data-map-hero="${i}">${h.name||"Hero "+(i+1)}</button>
+   <button class="remove-map-hero" data-remove-hero="${i}" title="Remove from map">✕</button>
+  </div>`;
+ }).join("");
+}
+
+function addHeroToMap(i){
+ const h=heroes[i];
+ if(!h)return;
+ if(!h.onMap){
+  h.onMap=true;
+  h.root.visible=true;
+  const count=heroes.filter(x=>x.onMap).length-1;
+  h.root.position.set((count%4-1.5)*2.4,0,-Math.floor(count/4)*2.4);
+  msg((h.name||"Character")+" added to map.");
+ }else{
+  msg((h.name||"Character")+" is already on map.");
+ }
+ selectHero(i);
+ renderMapCharacters();
+ updateCharacterStore();
+}
+
+function updateCharacterStore(){
+ document.querySelectorAll("#characterStore .hero").forEach(b=>{
+  const i=Number(b.dataset.hero);
+  const h=heroes[i];
+  if(!h)return;
+  const name=h.name||"Hero "+(i+1);
+  b.textContent=h.onMap?"✓ "+name+" (On Map)":"＋ "+name+" (Add)";
+  b.classList.toggle("on-map",!!h.onMap);
+ });
+}
+
+function removeHeroFromMap(i){
+ const h=heroes[i];
+ if(!h)return;
+ h.onMap=false;
+ h.root.visible=false;
+ if(selected===i){
+  const next=heroes.findIndex(x=>x.onMap);
+  selected=-1;
+  if(next>=0)selectHero(next);
+  else msg("Map empty. Add a character from Store.");
+ }
+ renderMapCharacters();
+ updateCharacterStore();
+}
+
+function selectHero(i){
+ const h=heroes[i];
+ if(!h||!h.onMap)return;
+ if(importedRoot){importedRoot.visible=false;importedActive=false}
+ selected=i;
+ renderMapCharacters();
+ $("shirt").value=h.base.shirt;
+ $("skin").value=h.base.skin;
+ $("hair").value=h.base.hair;
+ msg(`${h.name||"Hero "+(i+1)} selected.`);
+}
 function action(a){
+ if(!importedActive&&(selected<0||!heroes[selected]?.onMap)){msg("Pehle Map se character select karo.");return;}
  if(importedActive && importedMixer){
   const words={
    walk:["walk","walking"],run:["run","running"],dance:["dance","dancing"],
@@ -579,17 +951,76 @@ function importAnimeCharacter(file){
   msg("GLB load nahi hua. Valid GLB file try karo.");
  });
 }
-function speak(text){const h=heroes[selected];h.talkUntil=performance.now()+Math.max(1700,text.length*65);h.action="talk";msg(text);if(voice&&"speechSynthesis"in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang="hi-IN";speechSynthesis.speak(u)}}
-function emotion(e){const h=heroes[selected];h.emotion=e;h.mouth.material.color.set(e==="angry"?"#8d2525":e==="sad"?"#4776a8":"#6f302c");h.mouth.scale.y=e==="surprised"?.045:e==="happy"?.018:.012;h.eyes.forEach(o=>o.scale.y=e==="sad"?.7:1);msg(`Expression: ${e}`)}
-function move(d){const h=heroes[selected],s=2.4;h.action="walk";if(d==="forward")h.root.position.z-=s;if(d==="back")h.root.position.z+=s;if(d==="left")h.root.position.x-=s;if(d==="right")h.root.position.x+=s;h.root.rotation.y=({forward:0,back:Math.PI,left:Math.PI/2,right:-Math.PI/2})[d];h.root.position.x=THREE.MathUtils.clamp(h.root.position.x,-50,50);h.root.position.z=THREE.MathUtils.clamp(h.root.position.z,-50,50)}
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),now=performance.now();if(importedMixer&&importedActive)importedMixer.update(dt);heroes.forEach((h,i)=>{h.t+=dt;const t=h.t;if(auto){h.action="walk";h.root.position.x=Math.sin(t*.45+i*Math.PI)*8+(i?3:-3);h.root.position.z=Math.cos(t*.45+i*Math.PI)*7}
+function speak(text){if(selected<0||!heroes[selected]?.onMap)return;const h=heroes[selected];h.talkUntil=performance.now()+Math.max(1700,text.length*65);h.action="talk";msg(text);if(voice&&"speechSynthesis"in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang="hi-IN";speechSynthesis.speak(u)}}
+function emotion(e){if(selected<0||!heroes[selected]?.onMap){msg("Pehle Map se character select karo.");return;}const h=heroes[selected];h.emotion=e;h.mouth.material.color.set(e==="angry"?"#8d2525":e==="sad"?"#4776a8":"#6f302c");h.mouth.scale.y=e==="surprised"?.045:e==="happy"?.018:.012;h.eyes.forEach(o=>o.scale.y=e==="sad"?.7:1);msg(`Expression: ${e}`)}
+function move(d){
+ if(selected<0||!heroes[selected]?.onMap){msg("Pehle Map se character select karo.");return;}const h=heroes[selected],s=2.4;h.action="walk";if(d==="forward")h.root.position.z-=s;if(d==="back")h.root.position.z+=s;if(d==="left")h.root.position.x-=s;if(d==="right")h.root.position.x+=s;h.root.rotation.y=({forward:0,back:Math.PI,left:Math.PI/2,right:-Math.PI/2})[d];h.root.position.x=THREE.MathUtils.clamp(h.root.position.x,-50,50);h.root.position.z=THREE.MathUtils.clamp(h.root.position.z,-50,50)}
+
+function setupJoystick(){
+ const base=$("moveJoystick"),knob=$("joystickKnob"),run=$("joystickRun");
+ if(!base||!knob||!run)return;
+
+ const reset=()=>{
+  joystickX=0;joystickY=0;joystickPointer=null;
+  knob.style.transform="translate(0px,0px)";
+  if(selected>=0&&heroes[selected]?.onMap){
+   const h=heroes[selected];
+   if(h.action==="walk"||h.action==="run")h.action="idle";
+  }
+ };
+
+ base.addEventListener("pointerdown",e=>{
+  if(selected<0||!heroes[selected]?.onMap){
+   msg("Pehle Map se character select karo.");return;
+  }
+  joystickPointer=e.pointerId;
+  base.setPointerCapture(e.pointerId);
+  updateStick(e);
+ });
+ base.addEventListener("pointermove",e=>{
+  if(e.pointerId===joystickPointer)updateStick(e);
+ });
+ base.addEventListener("pointerup",e=>{
+  if(e.pointerId===joystickPointer)reset();
+ });
+ base.addEventListener("pointercancel",reset);
+ base.addEventListener("lostpointercapture",reset);
+
+ function updateStick(e){
+  const r=base.getBoundingClientRect();
+  let dx=e.clientX-(r.left+r.width/2);
+  let dy=e.clientY-(r.top+r.height/2);
+  const max=43,len=Math.hypot(dx,dy);
+  if(len>max){dx=dx/len*max;dy=dy/len*max}
+  joystickX=dx/max;
+  joystickY=dy/max;
+  knob.style.transform=`translate(${dx}px,${dy}px)`;
+ }
+
+ run.addEventListener("click",()=>{
+  joystickRun=!joystickRun;
+  run.textContent=joystickRun?"🏃 Run: On":"🚶 Run: Off";
+  run.classList.toggle("active",joystickRun);
+ });
+}
+
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),now=performance.now();if(importedMixer&&importedActive)importedMixer.update(dt);
+if((Math.abs(joystickX)>.08||Math.abs(joystickY)>.08)&&selected>=0&&heroes[selected]?.onMap){
+ const h=heroes[selected];
+ const speed=joystickRun?5.2:2.6;
+ h.action=joystickRun?"run":"walk";
+ h.root.position.x=THREE.MathUtils.clamp(h.root.position.x+joystickX*speed*dt,-50,50);
+ h.root.position.z=THREE.MathUtils.clamp(h.root.position.z+joystickY*speed*dt,-50,50);
+ h.root.rotation.y=Math.atan2(-joystickX,-joystickY)+Math.PI;
+}
+heroes.forEach((h,i)=>{h.t+=dt;const t=h.t;if(auto&&i===selected&&h.onMap){h.action="walk";h.root.position.x=Math.sin(t*.45+i*Math.PI)*8+(i?3:-3);h.root.position.z=Math.cos(t*.45+i*Math.PI)*7}
 h.legs.forEach(l=>l.rotation.set(0,0,0));
 h.knees.forEach(l=>l.rotation.set(0,0,0));
 h.ankles.forEach(l=>l.rotation.set(0,0,0));
 h.arms.forEach(a=>a.rotation.set(0,0,0));
 h.elbows.forEach(a=>a.rotation.set(0,0,0));
 h.wrists.forEach(a=>a.rotation.set(0,0,0));
-h.body.rotation.set(0,0,0);h.body.position.set(0,1.1,0);h.root.position.y=0;h.root.rotation.z=0;h.mouth.scale.y=h.emotion==="surprised"?.045:.012;const walking=h.action==="walk"||h.action==="run",speed=h.action==="run"?12:7;
+h.body.rotation.set(0,0,0);h.body.position.set(0,1.1,0);h.root.position.y=0;h.root.rotation.z=0;h.mouth.scale.y=h.emotion==="surprised"?.045:.012;const walking=h.action==="walk"||h.action==="run",speed=h.action==="run"?8.5:5.2;
 if(walking){
  const stride=t*speed;
  h.legs.forEach((l,j)=>{
@@ -632,12 +1063,18 @@ else if(h.action==="think"){h.arms[1].rotation.z=1.2;h.arms[1].rotation.x=-.7}
 else if(h.action==="sneak"){h.body.position.y=-.2;h.body.rotation.x=.2;h.legs.forEach((l,j)=>l.rotation.x=Math.sin(t*5+j*Math.PI)*.25)}
 else if(h.action==="sleep"){h.body.rotation.z=-.28;h.body.position.y=-.2}
 else if(h.action==="spin"){h.root.rotation.y=t*5;h.arms.forEach((a,j)=>a.rotation.z=(j?1:-1)*.9)}
-if(h.talkUntil>now)h.mouth.scale.y=.035});if(follow){const p=heroes[selected].root.position;camera.lookAt(p.x,1,p.z)}renderer.render(scene,camera)}
+if(h.talkUntil>now)h.mouth.scale.y=.035});if(follow&&selected>=0&&heroes[selected]?.onMap){const p=heroes[selected].root.position;camera.lookAt(p.x,1,p.z)}renderer.render(scene,camera)}
 function setWorld(w){world=w;Object.entries(scene.userData.worlds).forEach(([k,g])=>g.visible=k===w);scene.background.set(w==="beach"?"#8bd5ed":"#94c9ee");$("worldLabel").textContent=({village:"🌳 Story Village",city:"🏙️ Cartoon City",beach:"🏖️ Sunny Beach"})[w];document.querySelectorAll("[data-world]").forEach(b=>b.classList.toggle("active",b.dataset.world===w));camera.position.set(18,13,25);camera.lookAt(0,0,0)}
 function applyLook(){const h=heroes[selected],shirt=$("shirt").value,skin=$("skin").value,hair=$("hair").value;h.body.traverse(o=>{if(o.isMesh&&o.userData.part==="shirt")o.material.color.set(shirt);if(o.isMesh&&o.userData.part==="skin")o.material.color.set(skin);if(o.isMesh&&o.userData.part==="hair")o.material.color.set(hair)});h.head.material.color.set(skin);h.base={shirt,skin,hair};msg("Character appearance updated.")}
 function startRecording(){if(!renderer.domElement.captureStream||!window.MediaRecorder){msg("Recording supported nahi hai. Latest Chrome try karo.");return}try{const width=Number($("recordQuality").value),height=Math.round(width*9/16);recording=true;renderer.setPixelRatio(1);renderer.setSize(width,height,false);camera.aspect=16/9;camera.updateProjectionMatrix();const stream=renderer.domElement.captureStream(30);recStream=stream;const mime=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:width>=1920?12000000:width>=1280?8000000:5000000}:undefined);chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType||"video/webm"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`cartoon-studio-${width}x${height}.webm`;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);recStream?.getTracks().forEach(t=>t.stop());recording=false;renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));resize();msg("16:9 video saved. Check your Downloads folder.")};recorder.start(1000);let start=Date.now();$("record").disabled=true;$("stopRecord").disabled=false;timer=setInterval(()=>{let s=Math.floor((Date.now()-start)/1000);$("timer").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")},500);msg(`Recording ${width}x${height} at 30 FPS…`)}catch(e){recording=false;resize();msg("Recording error: "+e.message)}}
 function stopRecording(){if(recorder&&recorder.state!=="inactive")recorder.stop();clearInterval(timer);$("record").disabled=false;$("stopRecord").disabled=true;$("timer").textContent="00:00"}
-document.querySelectorAll("[data-world]").forEach(b=>b.addEventListener("click",()=>setWorld(b.dataset.world)));document.querySelectorAll(".hero").forEach(b=>b.addEventListener("click",()=>selectHero(+b.dataset.hero)));document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>action(b.dataset.action)));document.querySelectorAll("[data-move]").forEach(b=>b.addEventListener("click",()=>move(b.dataset.move)));document.querySelectorAll("[data-emotion]").forEach(b=>b.addEventListener("click",()=>emotion(b.dataset.emotion)));
+document.querySelectorAll("[data-world]").forEach(b=>b.addEventListener("click",()=>setWorld(b.dataset.world)));document.querySelectorAll("#characterStore .hero").forEach(b=>b.addEventListener("click",()=>addHeroToMap(+b.dataset.hero)));
+$("mapCharacters").addEventListener("click",e=>{
+ const select=e.target.closest("[data-map-hero]");
+ const remove=e.target.closest("[data-remove-hero]");
+ if(select)selectHero(Number(select.dataset.mapHero));
+ if(remove)removeHeroFromMap(Number(remove.dataset.removeHero));
+});document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>action(b.dataset.action)));document.querySelectorAll("[data-move]").forEach(b=>b.addEventListener("click",()=>move(b.dataset.move)));document.querySelectorAll("[data-emotion]").forEach(b=>b.addEventListener("click",()=>emotion(b.dataset.emotion)));
 $("importCharacter").addEventListener("click",()=>$("characterFile").click());
 $("characterFile").addEventListener("change",e=>{
  const file=e.target.files&&e.target.files[0];

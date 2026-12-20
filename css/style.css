@@ -106,3 +106,531 @@ footer{text-align:center}
     aspect-ratio:16/9;
   }
 }
+
+/* V15 - Responsive 24 character selection grid */
+.character-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px !important;
+  align-items: stretch;
+}
+
+.character-grid .hero {
+  min-width: 0;
+  width: 100%;
+  padding: 10px 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.character-grid .hero.active {
+  outline: 2px solid #8b9cff;
+  transform: scale(1.02);
+}
+
+@media (min-width: 600px) {
+  .character-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+
+/* Character Store and Map roster */
+.map-character-list{
+ display:grid;
+ grid-template-columns:1fr;
+ gap:7px;
+ margin:10px 0 16px;
+}
+.map-character-row{
+ display:flex;
+ gap:7px;
+ align-items:center;
+}
+.map-character-row .map-hero{
+ flex:1;
+ text-align:left;
+ background:#253b56;
+ color:#fff;
+ border:1px solid #526d8b;
+ padding:10px;
+ border-radius:9px;
+}
+.map-character-row .map-hero.active{
+ background:#176b8b;
+ border-color:#72d8ff;
+}
+.map-character-row .remove-map-hero{
+ width:40px;
+ min-width:40px;
+ padding:9px;
+ background:#713b48;
+ color:white;
+ border:0;
+ border-radius:9px;
+}
+#characterStore .hero.on-map{
+ border-color:#48b994;
+ opacity:.9;
+}
+
+/* V16 - Compact Studio Dashboard */
+
+/* Character store: compact scrollable grid */
+#characterStore{
+  display:grid !important;
+  grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  gap:5px !important;
+  max-height:190px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:4px;
+  background:#0b1728;
+  border:1px solid #304967;
+  border-radius:10px;
+}
+
+#characterStore .hero{
+  min-width:0;
+  min-height:38px;
+  padding:6px 3px;
+  font-size:10px;
+  line-height:1.2;
+  overflow-wrap:anywhere;
+}
+
+/* All existing actions stay visible in compact grid */
+.action-grid{
+  grid-template-columns:repeat(5,minmax(0,1fr)) !important;
+  gap:5px !important;
+}
+
+.action-grid button{
+  min-width:0;
+  min-height:39px;
+  padding:5px 2px;
+  font-size:10px;
+  white-space:normal;
+}
+
+/* Compact map roster */
+.map-character-list{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:5px;
+  margin:6px 0 10px;
+}
+
+.map-character-row{
+  min-width:0;
+  gap:4px;
+}
+
+.map-character-row .map-hero{
+  min-width:0;
+  padding:7px 5px;
+  font-size:10px;
+  overflow-wrap:anywhere;
+}
+
+.map-character-row .remove-map-hero{
+  width:32px;
+  min-width:32px;
+  min-height:34px;
+  padding:5px;
+}
+
+/* Compact headings and spacing */
+.panel h3{
+  margin:8px 0 5px;
+}
+
+.panel > p{
+  margin:4px 0;
+  font-size:10px;
+}
+
+.panel{
+  min-width:0;
+}
+
+/* Mobile dashboard arrangement */
+@media(max-width:850px){
+  .controls{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:7px;
+    align-items:start;
+  }
+
+  /* Character panel gets full width */
+  .controls > .panel:nth-child(2){
+    grid-column:1/-1;
+  }
+
+  .controls > .panel{
+    min-width:0;
+    padding:8px;
+  }
+
+  #characterStore{
+    grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+    max-height:145px;
+  }
+
+  .action-grid{
+    grid-template-columns:repeat(5,minmax(0,1fr)) !important;
+  }
+
+  .map-character-list{
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+
+  .panel .row button{
+    min-width:0;
+  }
+
+  .stage-frame{
+    max-height:calc(100dvh - 170px);
+  }
+}
+
+/* Very narrow phones */
+@media(max-width:380px){
+  .controls{
+    grid-template-columns:1fr;
+  }
+
+  .controls > .panel:nth-child(2){
+    grid-column:1;
+  }
+
+  #characterStore{
+    grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  }
+
+  .map-character-list{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}
+
+
+/* V17 - Free Fire style movement and action dock */
+.game-control-dock{
+ display:grid;
+ grid-template-columns:150px minmax(0,1fr);
+ gap:12px;
+ align-items:center;
+ padding:12px;
+ margin-top:8px;
+ background:linear-gradient(145deg,#142238,#0d192a);
+ border:1px solid #38516f;
+ border-radius:15px;
+}
+.game-control-dock h3{
+ margin:0 0 10px;
+ color:#c8d9ee;
+ font-size:12px;
+}
+.joystick-panel{
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ gap:8px;
+}
+.joystick-base{
+ width:122px;
+ height:122px;
+ position:relative;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ border:2px solid #7299c2;
+ border-radius:50%;
+ background:radial-gradient(circle,#314e70,#172a42);
+ touch-action:none;
+ user-select:none;
+ box-shadow:inset 0 0 18px #0008,0 4px 14px #0005;
+}
+.joystick-directions{
+ position:absolute;
+ color:#a9c6e7;
+ font-size:28px;
+ opacity:.55;
+ pointer-events:none;
+}
+.joystick-knob{
+ width:48px;
+ height:48px;
+ position:absolute;
+ border:2px solid #c4e4ff;
+ border-radius:50%;
+ background:linear-gradient(145deg,#a9d8ff,#3976aa);
+ box-shadow:0 3px 12px #0008;
+ pointer-events:none;
+}
+.joystick-run{
+ width:100%;
+ min-height:34px;
+ font-size:10px;
+}
+.game-actions{
+ min-width:0;
+}
+.game-actions .action-grid{
+ grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+ gap:6px;
+}
+.game-actions .action-grid button{
+ min-width:0;
+ min-height:39px;
+ padding:5px 2px;
+ font-size:10px;
+ white-space:normal;
+}
+@media(min-width:851px){
+ .game-control-dock{
+  grid-template-columns:160px minmax(0,1fr);
+ }
+ .game-actions .action-grid{
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+ }
+}
+@media(max-width:380px){
+ .game-control-dock{
+  grid-template-columns:112px minmax(0,1fr);
+  gap:7px;
+  padding:8px;
+ }
+ .joystick-base{width:104px;height:104px}
+ .joystick-knob{width:42px;height:42px}
+ .game-actions .action-grid{gap:4px}
+ .game-actions .action-grid button{font-size:9px;min-height:36px}
+}
+
+
+/* V18 - Preview first, controls below, reliable mobile joystick */
+@media (max-width: 850px) {
+  .workspace {
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .stage-column {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100%;
+  }
+
+  .stage-frame {
+    order: 0 !important;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    max-height: none !important;
+  }
+
+  .record-tools {
+    order: 1 !important;
+    margin: 8px 0 !important;
+  }
+
+  .help {
+    order: 2 !important;
+  }
+
+  .game-control-dock {
+    order: 3 !important;
+    grid-template-columns: minmax(105px, 0.75fr) minmax(0, 1.5fr);
+    align-items: center;
+    margin-top: 8px;
+  }
+
+  .joystick-base {
+    touch-action: none !important;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .joystick-run {
+    min-height: 42px;
+    touch-action: manipulation;
+  }
+
+  .controls {
+    order: 2;
+    width: 100%;
+  }
+}
+
+
+/* V21 - Compact mobile studio layout */
+@media(max-width:850px) {
+  /* Let preview stick across the complete workspace */
+  .stage-column { display: contents !important; }
+
+  /* Keep cartoon preview visible while scrolling controls */
+  .stage-frame {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 30 !important;
+    max-height: 30dvh !important;
+    aspect-ratio: 16 / 9 !important;
+    background: #142238;
+    box-shadow: 0 5px 18px #0009;
+  }
+
+  .stage-column {
+    overflow: visible !important;
+  }
+
+  .workspace {
+    overflow: visible !important;
+  }
+
+  /* Compact action and emotion area */
+  .game-control-dock {
+    align-items: start !important;
+  }
+
+  .game-actions {
+    min-width: 0;
+    max-height: 300px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  .game-actions .action-grid {
+    max-height: 174px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 3px;
+    scrollbar-width: thin;
+  }
+
+  .emotion-controls {
+    margin-top: 8px;
+    padding-top: 7px;
+    border-top: 1px solid #38516f;
+  }
+
+  .emotion-controls .row {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 5px;
+  }
+
+  .emotion-controls button {
+    min-width: 0;
+    min-height: 34px;
+    font-size: 10px;
+    padding: 5px 2px;
+  }
+
+  /* World & Camera and Dialogue & Story side by side */
+  .controls {
+    display: grid !important;
+    grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+    align-items: start;
+    gap: 7px;
+  }
+
+  .controls > .panel {
+    min-width: 0;
+    grid-column: auto !important;
+  }
+
+  /* Character Store gets full width */
+  .controls > .panel:nth-child(3) {
+    grid-column: 1 / -1 !important;
+  }
+
+  .controls > .panel:nth-child(3) #characterStore {
+    max-height: 145px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  /* Keep dialogue compact */
+  #dialogue {
+    width: 100%;
+    max-width: 100%;
+    min-height: 65px;
+  }
+
+  .controls > .panel:nth-child(2) .row {
+    flex-wrap: wrap;
+  }
+}
+
+@media(max-width:380px) {
+  .controls {
+    grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+  }
+
+  .game-control-dock {
+    grid-template-columns: 105px minmax(0,1fr) !important;
+    gap: 6px !important;
+  }
+
+  .joystick-base {
+    width: 96px;
+    height: 96px;
+  }
+
+  .game-actions .action-grid {
+    grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+  }
+}
+
+/* V22 - Correct mobile section order */
+@media(max-width:850px) {
+  .stage-frame {
+    order: 0 !important;
+  }
+
+  .game-control-dock {
+    order: 1 !important;
+    width: 100%;
+  }
+
+  .record-tools {
+    order: 2 !important;
+  }
+
+  .help {
+    order: 3 !important;
+  }
+
+  .controls {
+    order: 4 !important;
+  }
+}
+
+/* V23 - Recording toolbar at the top */
+@media(max-width:850px) {
+  .stage-frame {
+    order: 0 !important;
+  }
+
+  .record-tools {
+    order: 1 !important;
+    width: 100%;
+    margin: 7px 0 !important;
+  }
+
+  .game-control-dock {
+    order: 2 !important;
+  }
+
+  .help {
+    order: 3 !important;
+  }
+
+  .controls {
+    order: 4 !important;
+  }
+}
