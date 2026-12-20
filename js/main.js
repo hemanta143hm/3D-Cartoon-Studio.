@@ -273,8 +273,8 @@ function decorateStarterCharacter(h,name){
   sphere(.54,-.22,.02,.12,.16,.13,gold);
   // Boots
   for(const x of [-.17,.17]){
-   sphere(x,-.70,.15,.14,.09,.23,"#173c60");
-   box(x,-.64,.27,.16,.045,.035,gold);
+   sphere(x,-1.05,.15,.14,.09,.23,"#173c60");
+   box(x,-1.00,.27,.16,.045,.035,gold);
   }
  }
 
@@ -310,7 +310,7 @@ function decorateStarterCharacter(h,name){
    sphere(x,-.29,.02,.12,.10,.12,"#d99b53");
   }
   for(const x of [-.17,.17]){
-   sphere(x,-.70,.14,.14,.09,.22,"#334b60");
+   sphere(x,-1.05,.14,.14,.09,.22,"#334b60");
   }
  }
 
@@ -353,8 +353,8 @@ function decorateStarterCharacter(h,name){
   sphere(0,.18,.31,.055,.075,.035,"#f6d66a");
   // Cute shoes
   for(const x of [-.17,.17]){
-   sphere(x,-.70,.15,.14,.09,.22,"#399d70");
-   sphere(x,-.68,.30,.045,.035,.025,"#ffe18a");
+   sphere(x,-1.05,.15,.14,.09,.22,"#399d70");
+   sphere(x,-1.03,.30,.045,.035,.025,"#ffe18a");
   }
  }
 
@@ -397,8 +397,8 @@ function decorateStarterCharacter(h,name){
   sphere(0,.19,.32,.075,.09,.045,"#8c6ce5");
   // Princess shoes
   for(const x of [-.17,.17]){
-   sphere(x,-.70,.15,.14,.085,.21,"#bd5598");
-   sphere(x,-.68,.30,.045,.03,.025,gold);
+   sphere(x,-1.05,.15,.14,.085,.21,"#bd5598");
+   sphere(x,-1.03,.30,.045,.03,.025,gold);
   }
  }
 
@@ -436,8 +436,8 @@ function decorateStarterCharacter(h,name){
   cape.rotation.x=-.10;
   // Heavy boots
   for(const x of [-.17,.17]){
-   sphere(x,-.70,.15,.15,.10,.24,"#252d42");
-   box(x,-.65,.29,.15,.04,.035,gold);
+   sphere(x,-1.05,.15,.15,.10,.24,"#252d42");
+   box(x,-1.00,.29,.15,.04,.035,gold);
   }
  }
 
@@ -745,8 +745,8 @@ function decorateCharacter(h,name){
   box(0,-.44,-.35,.68,.075,.035,"#252b30");
 
   // Dark police footwear.
-  box(-.16,-.72,.05,.22,.10,.30,"#252b30");
-  box(.16,-.72,.05,.22,.10,.30,"#252b30");
+  box(-.16,-1.07,.05,.22,.10,.30,"#252b30");
+  box(.16,-1.07,.05,.22,.10,.30,"#252b30");
  }
 
  // KING REY
@@ -1410,7 +1410,7 @@ function finishNewFiveCharacter(h,name){
   // Knee and boot armour.
   for(const x of [-.19,.19]){
    ball(x,-.66,.12,.13,.12,.15,silver);
-   box(x,-.88,.10,.23,.12,.28,dark);
+   box(x,-1.08,.10,.23,.12,.28,dark);
   }
  }
 
@@ -1446,8 +1446,8 @@ function finishNewFiveCharacter(h,name){
   ball(.31,-.25,-.40,.07,.07,.07,red);
   // Boot guards.
   for(const x of [-.19,.19]){
-   box(x,-.84,.10,.22,.13,.26,black);
-   box(x,-.70,.18,.18,.07,.035,blue);
+   box(x,-1.09,.10,.22,.13,.26,black);
+   box(x,-1.00,.18,.18,.07,.035,blue);
   }
  }
 
@@ -1530,8 +1530,8 @@ function finishNewFiveCharacter(h,name){
   cone(.10,-.77,-.68,.13,.20,cream,.10);
   // Fox paw boots.
   for(const x of [-.19,.19]){
-   box(x,-.84,.13,.24,.13,.28,brown);
-   ball(x,-.89,.25,.12,.055,.09,cream);
+   box(x,-1.09,.13,.24,.13,.28,brown);
+   ball(x,-1.14,.25,.12,.055,.09,cream);
   }
   // Back mini travel pack.
   box(0,-.12,-.36,.38,.36,.13,brown);
@@ -1578,7 +1578,7 @@ function finishNewFiveCharacter(h,name){
   // Cargo trouser pockets and hiking boots.
   for(const x of [-.22,.22]){
    box(x,-.65,.13,.14,.17,.045,tan);
-   box(x,-.85,.13,.24,.13,.28,dark);
+   box(x,-1.10,.13,.24,.13,.28,dark);
   }
   // Back jacket panel and explorer emblem.
   box(0,-.18,-.32,.42,.28,.035,olive);
@@ -1646,8 +1646,8 @@ function addDetailedFiveCharacter(h,name){
   // Detailed shin guards and boot panels.
   for(const x of [-.19,.19]){
    box(x,-.70,.255,.15,.12,.035,steel);
-   box(x,-.84,.245,.16,.035,.025,blue);
-   ball(x,-.91,.20,.055,.035,.07,dark);
+   box(x,-1.09,.245,.16,.035,.025,blue);
+   ball(x,-1.16,.20,.055,.035,.07,dark);
   }
   // Back reactor vents and screws.
   for(const y of [.08,-.04,-.16,-.28]){
@@ -1743,8 +1743,8 @@ function addDetailedFiveCharacter(h,name){
   box(.18,-.12,-.45,.06,.19,.035,gold);
   // Boot paw pads.
   for(const x of [-.19,.19]){
-   ball(x,-.90,.30,.065,.025,.035,cream);
-   for(const dx of [-.045,0,.045]) ball(x+dx,-.85,.31,.022,.025,.02,gold);
+   ball(x,-1.15,.30,.065,.025,.035,cream);
+   for(const dx of [-.045,0,.045]) ball(x+dx,-1.10,.31,.022,.025,.02,gold);
   }
   // Ear inner highlights.
   for(const x of [-.31,.31]) ball(x,1.55,.14,.035,.09,.018,cream);
