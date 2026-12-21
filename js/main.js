@@ -4106,7 +4106,7 @@ function captureCharacterFaceBases(h){
  });
 }
 
-function init(){scene=new THREE.Scene();scene.background=new THREE.Color("#94c9ee");scene.fog=new THREE.Fog("#94c9ee",450,1000);camera=new THREE.PerspectiveCamera(46,16/9,.1,1100);camera.position.set(460,390,540);renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;stage.appendChild(renderer.domElement);const hemiLight=new THREE.HemisphereLight("#eaf7ff","#68794c",2.0);scene.add(hemiLight);scene.userData.hemiLight=hemiLight;const sun=new THREE.DirectionalLight("#fff0d5",2.6);scene.userData.sunLight=sun;sun.position.set(-22,32,16);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-220;sun.shadow.camera.right=220;sun.shadow.camera.top=220;sun.shadow.camera.bottom=-220;scene.add(sun);applySunTime(Number($("sunTime").value));
+function init(){scene=new THREE.Scene();scene.background=new THREE.Color("#94c9ee");scene.fog=new THREE.Fog("#94c9ee",450,1000);camera=new THREE.PerspectiveCamera(46,16/9,.1,1100);camera.position.set(460,390,540);renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio||1,window.matchMedia("(max-width: 768px)").matches?1:1.25));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;stage.appendChild(renderer.domElement);const hemiLight=new THREE.HemisphereLight("#eaf7ff","#68794c",2.0);scene.add(hemiLight);scene.userData.hemiLight=hemiLight;const sun=new THREE.DirectionalLight("#fff0d5",2.6);scene.userData.sunLight=sun;sun.position.set(-22,32,16);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-220;sun.shadow.camera.right=220;sun.shadow.camera.top=220;sun.shadow.camera.bottom=-220;scene.add(sun);applySunTime(Number($("sunTime").value));
 scene.userData.worlds={village:buildWorld("village"),city:buildWorld("city"),beach:buildWorld("beach")};scene.userData.worlds.city.visible=false;scene.userData.worlds.beach.visible=false;heroes=[
 makeHero(-3.0,"#ff9b62","#f3c5a4","#593b35","boy"),
 makeHero(-1.0,"#82b9f2","#e9b99a","#49352b","boy"),
@@ -4706,6 +4706,7 @@ function setupJoystick(){
  });
 }
 
+let natureUpdateAccumulator=0;
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),now=performance.now();if(importedMixer&&importedActive)importedMixer.update(dt);
 if((Math.abs(joystickX)>.08||Math.abs(joystickY)>.08)&&selected>=0&&heroes[selected]?.onMap){
  continuousMove=false;
@@ -4722,7 +4723,7 @@ if(continuousMove&&selected>=0&&heroes[selected]?.onMap){
  h.root.position.x=THREE.MathUtils.clamp(h.root.position.x+Math.sin(h.root.rotation.y)*speed*dt,-WORLD_LIMIT,WORLD_LIMIT);
  h.root.position.z=THREE.MathUtils.clamp(h.root.position.z+Math.cos(h.root.rotation.y)*speed*dt,-WORLD_LIMIT,WORLD_LIMIT);
 }
-heroes.forEach((h,i)=>{h.t+=dt;const t=h.t;if(auto&&i===selected&&h.onMap){h.action="walk";h.root.position.x=Math.sin(t*.45+i*Math.PI)*8+(i?3:-3);h.root.position.z=Math.cos(t*.45+i*Math.PI)*7}
+heroes.forEach((h,i)=>{if(!h.onMap||!h.root.visible)return;h.t+=dt;const t=h.t;if(auto&&i===selected&&h.onMap){h.action="walk";h.root.position.x=Math.sin(t*.45+i*Math.PI)*8+(i?3:-3);h.root.position.z=Math.cos(t*.45+i*Math.PI)*7}
 h.legs.forEach(l=>l.rotation.set(0,0,0));
 h.knees.forEach(l=>l.rotation.set(0,0,0));
 h.ankles.forEach(l=>l.rotation.set(0,0,0));
@@ -4863,11 +4864,20 @@ else if(h.action==="hold"){
 }
 else if(h.action==="spin"){h.root.rotation.y=t*5;h.arms.forEach((a,j)=>a.rotation.z=(j?1:-1)*.9)}
 if(h.action==="idle"){
- // Gentle breathing while standing.
- h.body.position.y+=Math.sin(t*1.8+i)*.012;
- h.body.rotation.z+=Math.sin(t*1.2+i)*.008;
+ // Soft breathing with a relaxed upper-body sway.
+ const idlePhase=t*1.35+i*1.17;
+ h.body.position.y=1.1+Math.sin(t*1.8+i)*.012;
+ h.body.rotation.z=Math.sin(idlePhase)*.012;
+ h.body.rotation.y=Math.sin(idlePhase*.72)*.012;
+
+ // Gentle, independent arm movement while standing.
+ h.arms.forEach((a,j)=>{
+  const phase=idlePhase+j*Math.PI;
+  a.rotation.x=Math.sin(phase)*.018;
+  a.rotation.z=(j===0?-1:1)*(.012+Math.sin(phase*.8)*.012);
+ });
 }
-if(h.talkUntil>now)h.mouth.scale.y=.035});updateVillageNature(dt,now);if(follow&&selected>=0&&heroes[selected]?.onMap){const p=heroes[selected].root.position,k=1-Math.exp(-3*dt);const desired=p.clone().add(followOffset.clone().multiplyScalar(farFollow?1.8:1));camera.position.lerp(desired,k);camera.lookAt(p.x,p.y+4,p.z)}renderer.render(scene,camera)}
+if(h.talkUntil>now)h.mouth.scale.y=.035});natureUpdateAccumulator+=dt;if(natureUpdateAccumulator>=1/30){updateVillageNature(natureUpdateAccumulator,now);natureUpdateAccumulator=0}if(follow&&selected>=0&&heroes[selected]?.onMap){const p=heroes[selected].root.position,k=1-Math.exp(-3*dt);const desired=p.clone().add(followOffset.clone().multiplyScalar(farFollow?1.8:1));camera.position.lerp(desired,k);camera.lookAt(p.x,p.y+4,p.z)}renderer.render(scene,camera)}
 function applySunTime(value){
  const level=THREE.MathUtils.clamp(value,0,100)/100;
  const sun=scene.userData.sunLight,hemi=scene.userData.hemiLight;
@@ -4904,7 +4914,7 @@ function applySunTime(value){
 }
 function setWorld(w){world=w;Object.entries(scene.userData.worlds).forEach(([k,g])=>g.visible=k===w);scene.background.set(w==="beach"?"#8bd5ed":"#94c9ee");applySunTime(Number($("sunTime").value));$("worldLabel").textContent=({village:"🌳 Story Village",city:"🏙️ Cartoon City",beach:"🏖️ Sunny Beach"})[w];document.querySelectorAll("[data-world]").forEach(b=>b.classList.toggle("active",b.dataset.world===w));camera.position.set(w==="village"?460:108,w==="village"?390:78,w==="village"?540:150);camera.lookAt(0,0,0)}
 function applyLook(){const h=heroes[selected],shirt=$("shirt").value,skin=$("skin").value,hair=$("hair").value;h.body.traverse(o=>{if(o.isMesh&&o.userData.part==="shirt")o.material.color.set(shirt);if(o.isMesh&&o.userData.part==="skin")o.material.color.set(skin);if(o.isMesh&&o.userData.part==="hair")o.material.color.set(hair)});h.head.material.color.set(skin);h.base={shirt,skin,hair};msg("Character appearance updated.")}
-function startRecording(){if(!renderer.domElement.captureStream||!window.MediaRecorder){msg("Recording supported nahi hai. Latest Chrome try karo.");return}try{const width=Number($("recordQuality").value),height=Math.round(width*9/16);recording=true;renderer.setPixelRatio(1);renderer.setSize(width,height,false);camera.aspect=16/9;camera.updateProjectionMatrix();const stream=renderer.domElement.captureStream(30);recStream=stream;const mime=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:width>=1920?12000000:width>=1280?8000000:5000000}:undefined);chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType||"video/webm"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`cartoon-studio-${width}x${height}.webm`;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);recStream?.getTracks().forEach(t=>t.stop());recording=false;renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));resize();msg("16:9 video saved. Check your Downloads folder.")};recorder.start(1000);let start=Date.now();$("record").disabled=true;$("stopRecord").disabled=false;timer=setInterval(()=>{let s=Math.floor((Date.now()-start)/1000);$("timer").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")},500);msg(`Recording ${width}x${height} at 30 FPS…`)}catch(e){recording=false;resize();msg("Recording error: "+e.message)}}
+function startRecording(){if(!renderer.domElement.captureStream||!window.MediaRecorder){msg("Recording supported nahi hai. Latest Chrome try karo.");return}try{const width=Number($("recordQuality").value),height=Math.round(width*9/16);recording=true;renderer.setPixelRatio(1);renderer.setSize(width,height,false);camera.aspect=16/9;camera.updateProjectionMatrix();const stream=renderer.domElement.captureStream(30);recStream=stream;const mime=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:width>=1920?12000000:width>=1280?8000000:5000000}:undefined);chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType||"video/webm"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`cartoon-studio-${width}x${height}.webm`;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);recStream?.getTracks().forEach(t=>t.stop());recording=false;renderer.setPixelRatio(Math.min(devicePixelRatio||1,window.matchMedia("(max-width: 768px)").matches?1:1.25));resize();msg("16:9 video saved. Check your Downloads folder.")};recorder.start(1000);let start=Date.now();$("record").disabled=true;$("stopRecord").disabled=false;timer=setInterval(()=>{let s=Math.floor((Date.now()-start)/1000);$("timer").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")},500);msg(`Recording ${width}x${height} at 30 FPS…`)}catch(e){recording=false;resize();msg("Recording error: "+e.message)}}
 function stopRecording(){if(recorder&&recorder.state!=="inactive")recorder.stop();clearInterval(timer);$("record").disabled=false;$("stopRecord").disabled=true;$("timer").textContent="00:00"}
 $("sunTime").addEventListener("input",e=>applySunTime(Number(e.target.value)));document.querySelectorAll("[data-world]").forEach(b=>b.addEventListener("click",()=>setWorld(b.dataset.world)));document.querySelectorAll("#characterStore .hero").forEach(b=>b.addEventListener("click",()=>addHeroToMap(+b.dataset.hero)));
 $("mapCharacters").addEventListener("click",e=>{
@@ -4935,4 +4945,480 @@ $("follow").addEventListener("click",()=>{if(follow&&!farFollow){follow=false}el
 $("farFollow").addEventListener("click",()=>{if(follow&&farFollow){follow=false;farFollow=false}else{if(!follow)setDefaultFollowOffset();follow=true;farFollow=true}$("follow").textContent=follow&&!farFollow?"👁 Follow: On":"👁 Follow: Off";$("farFollow").textContent=follow&&farFollow?"🎥 Far Follow: On":"🎥 Far Follow: Off"});
 $("movie").addEventListener("click",()=>{movie=!movie;camera.fov=movie?34:46;camera.updateProjectionMatrix();camera.position.set(movie?84:108,movie?66:78,movie?180:150);camera.lookAt(0,0,0);$("cameraLabel").textContent=movie?"🎬 Cinematic Camera":"🎥 Camera 1"});
 $("zoomIn").addEventListener("click",()=>zoom(.86));$("zoomOut").addEventListener("click",()=>zoom(1.16));$("record").addEventListener("click",startRecording);$("stopRecord").addEventListener("click",stopRecording);
+
+// ---------- LOCAL TEXT-TO-VIDEO STORY ENGINE ----------
+let textVideoScenes = [];
+let textVideoIndex = 0;
+let textVideoTimer = null;
+let textVideoPlaying = false;
+
+function buildTextVideoStory(prompt, count) {
+ const q = prompt.toLowerCase();
+
+ const has = (...words) => words.some(w => q.includes(w));
+
+ const themes = [
+  {
+   keys:["funny","comedy","comedy","mazak","majak","hasi","hasna","joke","jokes","मजाक","हंसी","हंसना"],
+   scenes:[
+    ["A Funny Meeting","wave","Aaj kuch funny hone wala hai!"],
+    ["A Silly Surprise","surprised","Arre! Yeh kya ho gaya?"],
+    ["The Funny Dance","dance","Dekho mera funny dance!"],
+    ["Everyone Laughs","laugh","Hahaha! Bahut maza aaya!"]
+   ]
+  },
+  {
+   keys:["love","romance","romantic","pyar","pyaar","prem","ishq","crush","प्रेम","प्यार","इश्क"],
+   scenes:[
+    ["A Sweet Meeting","wave","Tumse milkar bahut achha laga."],
+    ["A Special Moment","talk","Tum meri zindagi ke khaas dost ho."],
+    ["A Heartfelt Promise","bow","Main hamesha tumhara saath dunga."],
+    ["A Beautiful Ending","happy","Yeh pal hamesha yaad rahega."]
+   ]
+  },
+  {
+   keys:["friend","friends","friendship","dosti","dost","yaari","दोस्ती","दोस्त"],
+   scenes:[
+    ["Meeting a Friend","wave","Arre dost! Tum aa gaye!"],
+    ["Helping Each Other","cheer","Dost hamesha ek dusre ki help karte hain."],
+    ["A Fun Adventure","run","Chalo saath mein adventure karte hain!"],
+    ["Forever Friends","clap","Hamari dosti hamesha rahegi."]
+   ]
+  },
+  {
+   keys:["family","parivar","pariwar","maa","ma","mother","mom","father","papa","dad","bhai","behen","sister","brother","दादी","नानी","परिवार","माँ","पापा","भाई","बहन"],
+   scenes:[
+    ["Family Gathering","wave","Sabhi family members ka swagat hai!"],
+    ["Family Helping","talk","Hum ek dusre ka saath denge."],
+    ["Happy Family Time","clap","Family ke saath har pal special hai."],
+    ["Together Forever","cheer","Hamari family sabse pyari hai."]
+   ]
+  },
+  {
+   keys:["horror","bhoot","ghost","haunted"," डर","dar","scary"," डरावना","भूत","चudail","witch"],
+   scenes:[
+    ["A Mysterious Place","walk","Yeh jagah itni sunsaan kyun hai?"],
+    ["A Strange Sound","surprised","Kaun hai wahan?"],
+    ["The Hidden Mystery","think","Humein sach ka pata lagana hoga."],
+    ["Brave Escape","run","Chalo yahan se nikalte hain!"]
+   ]
+  },
+  {
+   keys:["action","fight","battle","war","yudh","ladayi","ladai","मार","युद्ध","लड़ाई"],
+   scenes:[
+    ["The Challenge","think","Humein is challenge ka saamna karna hoga."],
+    ["The Big Battle","cheer","Main haar nahi maanunga!"],
+    ["The Brave Move","jump","Yeh hamara mauka hai!"],
+    ["Victory","victory","Hum jeet gaye!"]
+   ]
+  },
+  {
+   keys:["superhero","super hero","hero","superman","spiderman","batman","superpower","super power","shakti","शक्तिशाली","सुपरहीरो"],
+   scenes:[
+    ["A Hero Appears","cheer","Ek naya hero aa gaya!"],
+    ["Discovering Powers","surprised","Mere paas special powers hain!"],
+    ["Saving the Day","run","Main sabki madad karunga!"],
+    ["Hero Celebration","victory","Aaj sab safe hain!"]
+   ]
+  },
+  {
+   keys:["magic","magical","jadugar","jadu","wizard","witch","fairy","pari","जादू","जादूगर","परी"],
+   scenes:[
+    ["A Magical Discovery","think","Yeh jagah jaadui lag rahi hai."],
+    ["The Magic Spell","wave","Abracadabra!"],
+    ["A Wonderful Surprise","surprised","Wow! Yeh toh magic hai!"],
+    ["Magic Celebration","dance","Kitni magical duniya hai!"]
+   ]
+  },
+  {
+   keys:["princess","prince","king","queen","raja","rani","mahal","castle","राजा","रानी","राजकुमारी","राजकुमार"],
+   scenes:[
+    ["The Royal Palace","wave","Swagat hai hamare mahal mein!"],
+    ["A Royal Mission","bow","Humein ek zaroori kaam karna hai."],
+    ["The Royal Celebration","dance","Aaj mahal mein utsav hai!"],
+    ["A Happy Kingdom","cheer","Hamare rajya mein khushiyan hain."]
+   ]
+  },
+  {
+   keys:["school","teacher","class","student","homework","exam","school","vidyalaya","स्कूल","शिक्षक","छात्र","पढ़ाई"],
+   scenes:[
+    ["Welcome to School","wave","Good morning dosto!"],
+    ["Learning Together","think","Aaj kuch naya seekhte hain."],
+    ["A School Activity","clap","Yeh activity bahut interesting hai!"],
+    ["School Memories","cheer","School ke din yaadgar hain."]
+   ]
+  },
+  {
+   keys:["college","university","campus","hostel","lecture","कॉलेज","यूनिवर्सिटी"],
+   scenes:[
+    ["College Life","wave","Welcome to our college!"],
+    ["New Friends","talk","Chalo canteen chalte hain!"],
+    ["Campus Adventure","walk","Aaj campus explore karte hain."],
+    ["College Memories","clap","Yeh din yaad rahenge."]
+   ]
+  },
+  {
+   keys:["village","gaon","gaw","kisan","farmer","farming","खेती","गाँव","किसान"],
+   scenes:[
+    ["Beautiful Village","wave","Hamare gaon mein swagat hai!"],
+    ["A Village Morning","walk","Aaj gaon mein bahut sundar mausam hai."],
+    ["Helping the Farmer","clap","Milkar kaam karna achha hai."],
+    ["Village Celebration","dance","Gaon mein khushiyan chha gayi hain."]
+   ]
+  },
+  {
+   keys:["city","town","traffic","market","shopping","mall","shehar","शहर","बाजार"],
+   scenes:[
+    ["Welcome to the City","wave","Kitna bada aur sundar shehar hai!"],
+    ["City Exploration","walk","Chalo market dekhte hain."],
+    ["A Busy Day","surprised","Yahan kitni bheed hai!"],
+    ["City Lights","cheer","Shehar ki raunak kamaal hai."]
+   ]
+  },
+  {
+   keys:["beach","sea","ocean","samundar","sagar","wave","समुद्र","समुंदर","सागर"],
+   scenes:[
+    ["Sunny Beach","wave","Beach par kitna maza aa raha hai!"],
+    ["Seaside Adventure","walk","Chalo samundar ke paas chalte hain."],
+    ["A Big Wave","surprised","Wow! Kitni badi lehar!"],
+    ["Sunset Memories","clap","Yeh sunset bahut khoobsurat hai."]
+   ]
+  },
+  {
+   keys:["jungle","forest","wildlife","safari","jangal","जंगल","वन"],
+   scenes:[
+    ["Into the Forest","walk","Chalo jungle explore karte hain."],
+    ["Wildlife Discovery","surprised","Dekho! Kitne sundar animals!"],
+    ["A Forest Mystery","think","Yahan kuch raaz chhupa hai."],
+    ["Safe Return","wave","Jungle adventure yaad rahega."]
+   ]
+  },
+  {
+   keys:["animal","animals","dog","cat","puppy","kitten","elephant","lion","tiger","rabbit","monkey","हाथी","शेर","बिल्ली","कुत्ता","जानवर"],
+   scenes:[
+    ["Meeting the Animals","wave","Hello little friends!"],
+    ["A Cute Animal Surprise","surprised","Kitna cute animal hai!"],
+    ["Playing Together","dance","Chalo saath mein khelte hain!"],
+    ["Animal Friends","clap","Animals bhi hamare friends hain."]
+   ]
+  },
+  {
+   keys:["cricket","football","soccer","basketball","tennis","match","sports","खेल","क्रिकेट","फुटबॉल"],
+   scenes:[
+    ["The Big Match","cheer","Aaj hamara big match hai!"],
+    ["Practice Time","run","Chalo practice shuru karte hain."],
+    ["Amazing Performance","jump","Kya zabardast shot tha!"],
+    ["Victory Celebration","victory","Team ne match jeet liya!"]
+   ]
+  },
+  {
+   keys:["dance","dancing","dancer","nach","naach","नाच","डांस"],
+   scenes:[
+    ["Dance Practice","dance","Music chalao, dance shuru!"],
+    ["A New Dance Move","spin","Yeh naya step dekho!"],
+    ["Dance Competition","cheer","Sabse achha dance kaun karega?"],
+    ["Dance Party","dance","Aaj sab dance karenge!"]
+   ]
+  },
+  {
+   keys:["music","song","sing","singing","singer","gana","gaana","गाना","संगीत"],
+   scenes:[
+    ["A Musical Start","wave","Music ka time ho gaya!"],
+    ["The Singing Moment","talk","Chalo ek gaana gaate hain."],
+    ["Music Party","dance","Music par sab jhoom utho!"],
+    ["A Happy Melody","clap","Music dil ko khush kar deta hai."]
+   ]
+  },
+  {
+   keys:["festival","diwali","holi","durga puja","eid","christmas","new year","rakhi","ganesh","दिवाली","होली","त्योहार","ईद","क्रिसमस"],
+   scenes:[
+    ["Festival Preparations","walk","Aaj festival ki taiyari karte hain!"],
+    ["Decorating Together","clap","Sab milkar sajawat karenge."],
+    ["Festival Celebration","dance","Happy festival dosto!"],
+    ["Sharing Happiness","wave","Sabke liye dher saari khushiyan!"]
+   ]
+  },
+  {
+   keys:["birthday","janamdin","party","cake","जन्मदिन","केक"],
+   scenes:[
+    ["Birthday Surprise","surprised","Yeh surprise mere liye hai?"],
+    ["Birthday Cake","clap","Chalo cake cut karte hain!"],
+    ["Birthday Dance","dance","Aaj party hogi!"],
+    ["Birthday Wishes","wave","Happy Birthday!"]
+   ]
+  },
+  {
+   keys:["travel","trip","journey","tour","holiday","vacation","safar","yatra","यात्रा","सफर"],
+   scenes:[
+    ["The Journey Begins","wave","Chalo trip par chalte hain!"],
+    ["A New Destination","walk","Yeh jagah kitni sundar hai."],
+    ["Unexpected Discovery","surprised","Yahan toh amazing view hai!"],
+    ["Travel Memories","clap","Safar bahut yaadgar raha."]
+   ]
+  },
+  {
+   keys:["space","planet","moon","mars","galaxy","astronaut","rocket","अंतरिक्ष","चाँद","ग्रह"],
+   scenes:[
+    ["Space Mission","cheer","Space mission shuru!"],
+    ["Exploring a Planet","walk","Hum ek naye planet par hain."],
+    ["Cosmic Surprise","surprised","Yeh toh amazing galaxy hai!"],
+    ["Mission Complete","victory","Mission successful!"]
+   ]
+  },
+  {
+   keys:["robot","robotic","android","machine","ai","रोबोट"],
+   scenes:[
+    ["A New Robot","wave","Hello! Main ek robot hoon."],
+    ["Robot Discovery","think","Main naye skills seekh raha hoon."],
+    ["Robot Adventure","walk","Chalo mission complete karte hain."],
+    ["Friends Forever","clap","Human aur robot friends ban sakte hain."]
+   ]
+  },
+  {
+   keys:["detective","mystery","secret","clue","crime","rahasya","जासूस","रहस्य"],
+   scenes:[
+    ["A Strange Mystery","think","Yahan kuch ajeeb hua hai."],
+    ["Finding a Clue","sneak","Humein clues dhoondhne honge."],
+    ["The Big Revelation","surprised","Ab mujhe sach pata chal gaya!"],
+    ["Mystery Solved","cheer","Case solved!"]
+   ]
+  },
+  {
+   keys:["treasure","khazana","gold","diamond","jewel","खजाना","सोना","हीरा"],
+   scenes:[
+    ["The Treasure Map","think","Is map mein ek secret hai."],
+    ["Searching for Treasure","walk","Khazana yahin kahin hoga."],
+    ["The Hidden Treasure","surprised","Humne khazana dhoondh liya!"],
+    ["A Great Discovery","cheer","Hamari mehnat safal hui!"]
+   ]
+  },
+  {
+   keys:["doctor","hospital","nurse","patient","health","डॉक्टर","अस्पताल"],
+   scenes:[
+    ["At the Hospital","wave","Hello! Aap kaise hain?"],
+    ["Helping Someone","talk","Hum aapki madad karenge."],
+    ["A Caring Moment","clap","Dusron ki help karna zaroori hai."],
+    ["Happy Recovery","cheer","Ab sab theek hai!"]
+   ]
+  },
+  {
+   keys:["police","cop","officer","traffic police","police","पुलिस"],
+   scenes:[
+    ["The Duty Begins","cheer","Aaj duty par nikalte hain."],
+    ["Helping the People","walk","Hum sabki suraksha karenge."],
+    ["A Brave Mission","run","Chalo jaldi madad karte hain!"],
+    ["Mission Complete","victory","Sabhi safe hain."]
+   ]
+  },
+  {
+   keys:["pirate","ship","boat","island","समुद्री डाकू","जहाज","टापू"],
+   scenes:[
+    ["The Pirate Ship","wave","Ahoy! Samundari safar shuru!"],
+    ["Searching the Island","walk","Island par kuch chhupa hai."],
+    ["A Mysterious Discovery","surprised","Yeh toh secret treasure hai!"],
+    ["Sailing Home","cheer","Mission complete, captain!"]
+   ]
+  },
+  {
+   keys:["food","cooking","chef","restaurant","pizza","burger","khana","rasoi","खाना","रसोई"],
+   scenes:[
+    ["Cooking Time","wave","Aaj kuch tasty banate hain!"],
+    ["A Special Recipe","think","Ismein thoda aur masala daalte hain."],
+    ["The Tasty Surprise","surprised","Wow! Kitna delicious hai!"],
+    ["Food Party","clap","Sab milkar khana khate hain."]
+   ]
+  },
+  {
+   keys:["sad","sadness","cry","rona","dukhi","दुखी","रोना"],
+   scenes:[
+    ["A Sad Moment","sad","Aaj mera mann udaas hai."],
+    ["A Friend Arrives","wave","Main tumhare saath hoon."],
+    ["Finding Hope","cheer","Sab kuch dheere dheere theek hoga."],
+    ["A New Smile","happy","Ab mujhe achha lag raha hai."]
+   ]
+  },
+  {
+   keys:["inspiration","motivation","success","dream","goal","mehnat","safalta","सफलता","सपना","मेहनत"],
+   scenes:[
+    ["A Big Dream","think","Mera ek bada sapna hai."],
+    ["Hard Work","run","Main kabhi haar nahi maanunga."],
+    ["Overcoming Challenges","cheer","Har mushkil ka solution hota hai."],
+    ["Success Day","victory","Mera sapna sach ho gaya!"]
+   ]
+  }
+ ];
+
+ const matched = themes.filter(t => t.keys.some(k => q.includes(k)));
+
+ const targetWorld =
+  has("beach","sea","ocean","samundar","sagar","समुद्र","समुंदर") ? "beach" :
+  has("city","town","shehar","market","mall","शहर","बाजार") ? "city" :
+  "village";
+
+ let combined = [];
+ matched.forEach(theme => {
+  combined.push(...theme.scenes);
+ });
+
+ if (!combined.length) {
+  combined = [
+   ["Story Begins","wave","Namaste dosto! Hamari kahani shuru hoti hai."],
+   ["A New Journey","walk","Chalo, ek nayi journey par chalte hain."],
+   ["An Unexpected Moment","surprised","Arre wah! Yeh toh kamaal hai!"],
+   ["Working Together","clap","Hum sab milkar kar sakte hain!"],
+   ["A Happy Celebration","dance","Yay! Aaj ka din bahut special hai!"],
+   ["A Beautiful Memory","cheer","Yeh pal hamesha yaad rahega."],
+   ["The End","wave","Hamari kahani yahin khatam hoti hai. Bye!"]
+  ];
+ }
+
+ const scenes = [];
+ for (let i = 0; i < count; i++) {
+  const base = combined[i % combined.length];
+  scenes.push([
+   i >= combined.length ? base[0] + " - Part " + (Math.floor(i / combined.length) + 1) : base[0],
+   base[1],
+   base[2]
+  ]);
+ }
+
+ return {
+  world: targetWorld,
+  scenes,
+  prompt: prompt.trim(),
+  matchedThemes: matched.length
+ };
+}
+function generateTextVideoStory() {
+ const prompt = $("textVideoPrompt").value.trim();
+ if (!prompt) {
+  $("textVideoStatus").textContent = "Pehle apni story likho.";
+  return;
+ }
+
+ const count = Number($("textVideoLength").value);
+ const story = buildTextVideoStory(prompt, count);
+ textVideoScenes = story.scenes.map((scene, i) => ({
+  title: scene[0],
+  action: scene[1],
+  dialogue: i === 0
+   ? "Aaj ki kahani: " + prompt.slice(0, 110) + ". " + scene[2]
+   : scene[2],
+  world: story.world
+ }));
+
+ $("textVideoSceneList").replaceChildren();
+ textVideoScenes.forEach((scene, i) => {
+  const li = document.createElement("li");
+  li.textContent = (i + 1) + ". " + scene.title;
+  $("textVideoSceneList").appendChild(li);
+ });
+
+ $("textVideoStatus").textContent =
+  textVideoScenes.length + " scenes ready. Create Video dabao.";
+}
+
+function playTextVideoScene() {
+ if (!textVideoPlaying) return;
+
+ if (textVideoIndex >= textVideoScenes.length) {
+  stopTextVideo(true);
+  return;
+ }
+
+ const sceneData = textVideoScenes[textVideoIndex];
+
+ setWorld(sceneData.world);
+
+ const available = heroes
+  .map((h, i) => ({h, i}))
+  .filter(item => item.h && item.h.onMap);
+
+ if (!available.length) {
+  $("textVideoStatus").textContent =
+   "Pehle Character Store se kam se kam ek character Map par add karo.";
+  stopTextVideo(false);
+  return;
+ }
+
+ const actor = available[textVideoIndex % available.length];
+ selectHero(actor.i);
+ action(sceneData.action);
+ speak(sceneData.dialogue);
+
+ $("textVideoStatus").textContent =
+  "Scene " + (textVideoIndex + 1) + "/" +
+  textVideoScenes.length + ": " + sceneData.title;
+
+ const items = $("textVideoSceneList").children;
+ Array.from(items).forEach((item, i) => {
+  item.style.fontWeight = i === textVideoIndex ? "700" : "400";
+ });
+
+ textVideoIndex++;
+}
+
+function stopTextVideo(autoFinished = false) {
+ textVideoPlaying = false;
+ if (textVideoTimer !== null) {
+  clearInterval(textVideoTimer);
+  textVideoTimer = null;
+ }
+
+ $("textVideoStart").disabled = false;
+ $("textVideoStop").disabled = true;
+
+ if (recording) stopRecording();
+
+ if (autoFinished) {
+  $("textVideoStatus").textContent =
+   "Story complete! WebM video Downloads mein save ho raha hai.";
+ } else {
+  $("textVideoStatus").textContent = "Video stopped.";
+ }
+}
+
+function startTextVideo() {
+ if (textVideoPlaying) return;
+
+ if (!textVideoScenes.length) {
+  generateTextVideoStory();
+ }
+ if (!textVideoScenes.length) return;
+
+ if (!heroes.some(h => h && h.onMap)) {
+  $("textVideoStatus").textContent =
+   "Pehle Character Store se character Map par add karo.";
+  return;
+ }
+
+ if (recording) {
+  $("textVideoStatus").textContent =
+   "Pehle existing recording stop karo.";
+  return;
+ }
+
+ startRecording();
+ if (!recording) {
+  $("textVideoStatus").textContent =
+   "Recording start nahi hui. Browser support check karo.";
+  return;
+ }
+
+ textVideoIndex = 0;
+ textVideoPlaying = true;
+ $("textVideoStart").disabled = true;
+ $("textVideoStop").disabled = false;
+
+ playTextVideoScene();
+ textVideoTimer = setInterval(playTextVideoScene, 5000);
+}
+
+$("textVideoGenerate").addEventListener("click", generateTextVideoStory);
+$("textVideoStart").addEventListener("click", startTextVideo);
+$("textVideoStop").addEventListener("click", () => stopTextVideo(false));
+
+// ---------- END TEXT-TO-VIDEO ENGINE ----------
+
+
 try{init()}catch(e){console.error(e);$("loading").textContent="3D engine failed: "+e.message;$("status").textContent="Engine error"}

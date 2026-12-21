@@ -761,3 +761,88 @@ footer{text-align:center}
   cursor: pointer;
 }
 .sun-control output { color: var(--muted); font-size: 10px; }
+
+
+
+/* Text-to-Video panel: isolated styles, existing studio layout untouched */
+.text-video-panel {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 18px 0 22px;
+  padding: 16px;
+  border: 1px solid rgba(130,160,210,.28);
+  border-radius: 15px;
+  background: var(--panel, rgba(20,28,45,.94));
+  color: var(--text, #fff);
+}
+.text-video-panel h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.text-video-description,
+.text-video-note {
+  font-size: 12px;
+  opacity: .75;
+}
+#textVideoPrompt {
+  display: block;
+  width: 100%;
+  min-height: 78px;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(140,160,200,.35);
+  background: rgba(0,0,0,.18);
+  color: inherit;
+  font: inherit;
+}
+.text-video-options {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.text-video-options select {
+  padding: 7px;
+  border-radius: 7px;
+}
+.text-video-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.text-video-buttons button {
+  flex: 1 1 105px;
+  min-height: 38px;
+}
+#textVideoStatus {
+  margin-top: 12px;
+  padding: 9px;
+  border-radius: 8px;
+  background: rgba(100,130,180,.12);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#textVideoSceneList {
+  margin: 10px 0 0;
+  padding-left: 24px;
+  font-size: 12px;
+}
+#textVideoSceneList li {
+  padding: 4px 0;
+}
+.text-video-note {
+  margin-bottom: 0;
+}
+@media (max-width: 600px) {
+  .text-video-panel {
+    margin-top: 12px;
+    padding: 12px;
+  }
+  .text-video-buttons button {
+    flex: 1 1 100%;
+  }
+}

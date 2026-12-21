@@ -71,6 +71,30 @@
       </div>
 
     </div>
+
+      <section class="text-video-panel" id="textVideoPanel">
+        <h2>🎬 Text to Video Studio</h2>
+        <p class="text-video-description">Apni story likho aur 3D cartoon scene video banao.</p>
+        <textarea id="textVideoPrompt" rows="3" maxlength="1000"
+          placeholder="Example: Do cute friends village mein adventure karte hain..."></textarea>
+        <div class="text-video-options">
+          <label for="textVideoLength">Video scenes</label>
+          <select id="textVideoLength">
+            <option value="3">3 scenes</option>
+            <option value="5" selected>5 scenes</option>
+            <option value="8">8 scenes</option>
+          </select>
+        </div>
+        <div class="text-video-buttons">
+          <button type="button" id="textVideoGenerate">✨ Generate Story</button>
+          <button type="button" id="textVideoStart">▶ Create Video</button>
+          <button type="button" id="textVideoStop" disabled>■ Stop</button>
+        </div>
+        <div id="textVideoStatus" role="status">Apni story likhkar Generate Story dabao.</div>
+        <ol id="textVideoSceneList"></ol>
+        <p class="text-video-note">Local story engine · Existing 3D characters · WebM recording</p>
+      </section>
+
     <aside class="controls">
       <section class="panel"><h2>🌍 World & Camera</h2>
         <div class="row"><button data-world="village" class="active">🌳 Village</button><button data-world="city">🏙️ City</button><button data-world="beach">🏖️ Beach</button></div>
