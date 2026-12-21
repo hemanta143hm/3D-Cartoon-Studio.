@@ -4,6 +4,10 @@ const $=id=>document.getElementById(id),stage=$("stage");
 let scene,camera,renderer,clock,heroes=[],selected=0,world="village",follow=false,movie=false,auto=false,voice=true,recorder=null,recStream=null,chunks=[],timer=null,recording=false;
 let importedRoot=null, importedMixer=null, importedClips=[], importedActive=false;
 let joystickX=0,joystickY=0,joystickRun=false,joystickPointer=null;
+let continuousMove=false;
+let followOffset=new THREE.Vector3(42,30,55),farFollow=false;
+const WORLD_LIMIT=330;
+const CHARACTER_SPAWN_SPACING=16;
 
 const GOOGLE_CLIENT_ID = "155339545430-bk24304fppv153s7hsdemnmcbns55dh2.apps.googleusercontent.com";
 let driveAccessToken = null;
@@ -16,15 +20,122 @@ function box(p,x,y,z,w,h,d,c){return mesh(p,new THREE.BoxGeometry(w,h,d),c,x,y,z
 function sphere(p,x,y,z,r,c){return mesh(p,new THREE.SphereGeometry(r,24,18),c,x,y,z)}
 function cyl(p,x,y,z,rt,rb,h,c){return mesh(p,new THREE.CylinderGeometry(rt,rb,h,12),c,x,y,z)}
 function group(p,x=0,y=0,z=0){const g=new THREE.Group();g.position.set(x,y,z);p.add(g);return g}
-function tree(p,x,z,s=1){cyl(p,x,.65*s,z,.16*s,.25*s,1.3*s,"#79533b");sphere(p,x,1.55*s,z,.82*s,"#397d43");sphere(p,x-.35*s,1.45*s,z+.12*s,.48*s,"#4c984d");sphere(p,x+.3*s,1.62*s,z-.1*s,.5*s,"#34713d")}
+function tree(p,x,z,s=1){
+ const t=group(p,x,0,z);
+
+ // Six distinct upright cartoon-jungle tree silhouettes.
+ const seed=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453);
+ const v=Math.floor(seed)%6;
+ const widths=[1.12,1.28,.98,1.18,1.34,1.05];
+ const heights=[1.12,1.05,1.2,1.28,1.08,1.16];
+ t.scale.set(widths[v]*s*1.12,heights[v]*s*1.12,widths[v]*s*1.12);
+
+ const trunk="#80502f";
+ const bark="#93603a";
+ const trunkHeights=[2.75,3.05,2.65,3.2,2.85,2.95];
+ const h=trunkHeights[v];
+
+ // Trunk bottom is slightly below the soil surface.
+ cyl(t,0,(h-.12)/2,0,.18,.27,h+.12,trunk);
+
+ // Thick roots spread from inside the trunk and disappear into the soil.
+ for(let i=0;i<7;i++){
+  const a=i*Math.PI*2/7;
+  const A=new THREE.Vector3(0,.16,0);
+  const B=new THREE.Vector3(Math.cos(a)*(.48+(i%2)*.12),-.28,
+                            Math.sin(a)*(.48+(i%2)*.12));
+  const d=B.clone().sub(A);
+  const root=mesh(t,
+   new THREE.CylinderGeometry(.035,.17,d.length(),10),
+   bark,0,0,0);
+  root.position.copy(A.clone().add(B).multiplyScalar(.5));
+  root.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
+ }
+
+ // Connected branch segments; each tree has a different branch arrangement.
+ function branch(points,r){
+  for(let j=0;j<points.length-1;j++){
+   const A=new THREE.Vector3(...points[j]);
+   const B=new THREE.Vector3(...points[j+1]);
+   const d=B.clone().sub(A);
+   const part=mesh(t,
+    new THREE.CylinderGeometry(r*.68,r,d.length(),10),
+    bark,0,0,0);
+   part.position.copy(A.clone().add(B).multiplyScalar(.5));
+   part.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
+  }
+ }
+
+ const branchSets=[
+  [[-1,0],[1,0],[0,1],[0,-1],[-.7,-.7],[.7,.7]],
+  [[-1.1,0],[1.1,0],[-.5,1],[.5,-1],[-.8,-.5],[.8,.5]],
+  [[-.8,0],[.8,0],[0,1.1],[0,-1.1],[-1,-.5],[1,.5]],
+  [[-1,0],[1,0],[0,.8],[0,-.8],[-.6,-1],[.6,1]],
+  [[-1.2,0],[1.2,0],[-.6,.8],[.6,-.8],[-.8,-.6],[.8,.6]],
+  [[-.9,0],[.9,0],[0,1],[0,-1],[-.7,-.7],[.7,.7]]
+ ];
+
+ const dirs=branchSets[v];
+ for(let i=0;i<dirs.length;i++){
+  const [dx,dz]=dirs[i];
+  const bend=Math.sin(i*1.8+v)*.24;
+  const startY=h*(.48+(i%3)*.09);
+  branch([
+   [0,startY,0],
+   [dx*.38,startY+.35,dz*.38],
+   [dx*.76+bend,startY+.62,dz*.76],
+   [dx*1.08+bend,h+.05,dz*1.08]
+  ],.15);
+ }
+
+ const green=[
+  "#348d35","#43a63b","#58b947",
+  "#72c94c","#2f7d32","#8acb52"
+ ];
+
+ // Six different canopy layouts: round, wide, tall, layered and umbrella-like.
+ const profiles=[
+  [[0,3.05,0,1.15,.82,1.08],[-.72,2.85,0,.78,.72,.8],[.72,2.85,0,.78,.72,.8],[0,3.62,0,.82,.72,.82]],
+  [[0,3.15,0,1.05,1.12,1.02],[-.65,2.75,0,.72,.72,.72],[.65,2.75,0,.72,.72,.72],[0,3.95,0,.72,.75,.72]],
+  [[0,2.95,0,1.42,.72,1.25],[-.92,3.05,0,.72,.68,.75],[.92,3.05,0,.72,.68,.75],[0,3.45,0,.88,.65,.85]],
+  [[0,3.15,0,1.05,.92,1.05],[-.82,2.8,0,.7,.7,.72],[.82,2.8,0,.7,.7,.72],[0,3.85,0,.72,.72,.72]],
+  [[0,3.05,0,1.48,.78,1.35],[-1.02,2.85,0,.72,.68,.75],[1.02,2.85,0,.72,.68,.75],[0,3.55,0,.9,.7,.9]],
+  [[0,3.2,0,1.08,1.0,1.08],[-.72,2.75,0,.72,.7,.72],[.72,2.75,0,.72,.7,.72],[0,4.0,0,.68,.68,.68]]
+ ];
+
+ const canopy=group(t,0,0,0);
+ for(let i=0;i<profiles[v].length;i++){
+  const [cx,cy,cz,rx,ry,rz]=profiles[v][i];
+  const leaf=mesh(canopy,
+   new THREE.SphereGeometry(1,16,14),
+   green[(i+v)%green.length],cx,cy,cz);
+  leaf.scale.set(rx,ry,rz);
+ }
+
+ // Extra overlapping leaf puffs give every canopy a soft cartoon finish.
+ const puffCount=[10,8,12,9,11,10][v];
+ for(let i=0;i<puffCount;i++){
+  const a=i*Math.PI*2/puffCount+v*.27;
+  const radius=[1.02,.92,1.18,.98,1.22,1.0][v];
+  const leaf=mesh(canopy,
+   new THREE.SphereGeometry(1,12,10),
+   green[(i+v+2)%green.length],
+   Math.cos(a)*radius,
+   3.0+(i%3)*.16,
+   Math.sin(a)*radius);
+  leaf.scale.set(.46+(i%2)*.08,.45+(i%3)*.06,.46);
+ }
+
+ return t;
+}
 function house(p,x,z,wall,roof){const h=group(p,x,0,z);box(h,0,1.05,0,3.8,2.1,3.5,wall);const r=mesh(h,new THREE.ConeGeometry(2.85,1.75,4),roof,0,2.95,0);r.rotation.y=Math.PI/4;box(h,0,.65,1.79,.8,1.3,.08,"#67402a");for(const sx of [-1.15,1.15]){box(h,sx,1.35,1.79,.65,.62,.09,"#a9d8e9");box(h,sx,1.35,1.84,.08,.7,.05,"#6d4932");box(h,sx,1.35,1.84,.7,.08,.05,"#6d4932")}box(h,0,.08,2.05,1.5,.12,.65,"#b78c61");return h}
 function buildWorld(kind){const root=group(scene);root.name="world-"+kind;box(root,0,-.25,0,120,.4,120,kind==="beach"?"#e4c98c":"#83b965");
-if(kind==="village"){box(root,0,-.015,0,7,.05,120,"#b7a17e");box(root,0,.02,0,2.6,.05,120,"#d9c7a2");for(let i=0;i<12;i++){let x=(i%4-1.5)*19,z=(Math.floor(i/4)-1)*27;house(root,x,z,["#d7ad7c","#e4c99b","#c99a70"][i%3],["#874e39","#a65c3d","#6e5142"][i%3]);tree(root,x+4.5,z-3,1.05);tree(root,x-5,z+5,.9);box(root,x+2,1.5,z+8,.18,3,.18,"#72523a");box(root,x+4,1.5,z+8,.18,3,.18,"#72523a");for(let j=0;j<5;j++)box(root,x+3,0.35+j*.55,z+8,.18,.1,2,"#a77a4d")}
+if(kind==="village"){box(root,0,-.015,0,7,.05,120,"#b7a17e");box(root,0,.02,0,2.6,.05,120,"#d9c7a2");for(let i=0;i<12;i++){let x=(i%4-1.5)*19,z=(Math.floor(i/4)-1)*27;house(root,x,z,["#d7ad7c","#e4c99b","#c99a70"][i%3],["#874e39","#a65c3d","#6e5142"][i%3]);tree(root,x+4.5,z-3,1.55);tree(root,x-5,z+5,1.4);box(root,x+2,1.5,z+8,.18,3,.18,"#72523a");box(root,x+4,1.5,z+8,.18,3,.18,"#72523a");for(let j=0;j<5;j++)box(root,x+3,0.35+j*.55,z+8,.18,.1,2,"#a77a4d")}
 for(let i=0;i<14;i++){let x=-50+i*7;for(let j=0;j<3;j++)box(root,x,.12,-45+j*2,5,.12,1.2,j%2?"#6d9a4d":"#a0bd5e")}
 for(let i=0;i<8;i++){let x=-48+i*14;box(root,x,.3,42,5,.6,5,"#a6a6a0");box(root,x,.65,42,5,.12,5,"#d5d1c5")}
 }
-if(kind==="city"){box(root,0,.01,0,10,.08,120,"#555b63");for(let i=0;i<24;i++){let x=(i%6-2.5)*16,z=(Math.floor(i/6)-1.5)*28,h=7+(i%4)*3;box(root,x,h/2,z,7,h,7,["#b6c5d9","#d69c72","#9da9b6"][i%3]);for(let yy=2;yy<h;yy+=2)for(let xx of [-2,0,2])box(root,x+xx,yy,z+3.56,1,.9,.08,"#9fd7e8")}for(let i=0;i<8;i++)tree(root,-48+i*13,48,.7)}
-if(kind==="beach"){box(root,0,-.02,-38,120,.08,35,"#45a6c8");for(let i=0;i<9;i++){tree(root,-48+i*12,10+(i%2)*10,.85);box(root,-42+i*11,.1,30,4,.15,2,"#d9b77e")}for(let i=0;i<8;i++){const palm=group(root,-48+i*13,0, -5+i%3*6);cyl(palm,0,2,0,.12,.2,4,"#88603e");const leaf=mesh(palm,new THREE.ConeGeometry(.22,3,5),"#36824c",0,4,0);leaf.rotation.z=Math.PI/2}}
+if(kind==="city"){box(root,0,.01,0,10,.08,120,"#555b63");for(let i=0;i<24;i++){let x=(i%6-2.5)*16,z=(Math.floor(i/6)-1.5)*28,h=7+(i%4)*3;box(root,x,h/2,z,7,h,7,["#b6c5d9","#d69c72","#9da9b6"][i%3]);for(let yy=2;yy<h;yy+=2)for(let xx of [-2,0,2])box(root,x+xx,yy,z+3.56,1,.9,.08,"#9fd7e8")}for(let i=0;i<8;i++)tree(root,-48+i*13,48,1.25)}
+if(kind==="beach"){box(root,0,-.02,-38,120,.08,35,"#45a6c8");for(let i=0;i<9;i++){tree(root,-48+i*12,10+(i%2)*10,1.4);box(root,-42+i*11,.1,30,4,.15,2,"#d9b77e")}for(let i=0;i<8;i++){const palm=group(root,-48+i*13,0, -5+i%3*6);cyl(palm,0,2,0,.12,.2,4,"#88603e");const leaf=mesh(palm,new THREE.ConeGeometry(.22,3,5),"#36824c",0,4,0);leaf.rotation.z=Math.PI/2}}
 root.scale.setScalar(6);return root}
 function makeHero(x,shirt,skin,hair,style="boy"){
  const root=group(scene,x,0,0),body=group(root,0,1.1,0);
@@ -89,10 +200,11 @@ function makeHero(x,shirt,skin,hair,style="boy"){
  }
 
  // Large sparkling eyes
- const eyes=[],brows=[],pupils=[],glints=[],lids=[];
+ const eyes=[],eyeWhites=[],brows=[],pupils=[],glints=[],lids=[],cheeks=[],lashes=[],noses=[];
 
  for(const side of [-1,1]){
-  ball(body,side*.225,.99,.421,.158,.192,.070,white);
+  const eyeWhite=ball(body,side*.225,.99,.421,.158,.192,.070,white);
+  eyeWhites.push(eyeWhite);
 
   const iris=ball(
    body,side*.225,.975,.481,
@@ -122,7 +234,8 @@ function makeHero(x,shirt,skin,hair,style="boy"){
   brows.push(brow);
 
   // Cute pink cheeks
-  ball(body,side*.355,.78,.385,.115,.065,.025,blush);
+  const cheek=ball(body,side*.355,.78,.385,.115,.065,.025,blush);
+  cheeks.push(cheek);
 
   if(girl){
    const lash=part(
@@ -130,11 +243,13 @@ function makeHero(x,shirt,skin,hair,style="boy"){
     "#342535",side*.365,1.10,.47
    );
    lash.rotation.z=side*.55;
+   lashes.push(lash);
   }
  }
 
  // Nose and mouth
- ball(body,0,.865,.492,.060,.075,.055,skin,"skin");
+ const nose=ball(body,0,.865,.492,.060,.075,.055,skin,"skin");
+ noses.push(nose);
 
  const mouth=ball(body,0,.685,.455,.055,.018,.012,"#75443f");
  mouth.scale.set(.055,.012,.012);
@@ -170,14 +285,29 @@ function makeHero(x,shirt,skin,hair,style="boy"){
 
   const wrist=group(elbow,0,-.27,0);
   wrists.push(wrist);
-  ball(wrist,0,-.055,.015,.09,.105,.085,skin,"skin");
+  // Rounded palm with soft anime-cartoon proportions.
+  ball(wrist,0,-.055,.015,.095,.105,.085,skin,"skin");
 
+  // Four individually rounded fingers, kept inside the wrist rig.
   for(let f=0;f<4;f++){
    const finger=group(wrist,(f-1.5)*.043,-.13,.055);
    capsule(finger,0,-.035,0,.019,.045,skin,"skin");
+   ball(finger,0,-.064,.002,.019,.022,.020,skin,"skin");
+   ball(finger,0,-.012,.002,.018,.018,.019,skin,"skin");
   }
-  const thumb=ball(wrist,side*.09,-.075,.075,.035,.07,.035,skin,"skin");
-  thumb.rotation.z=-side*.45;
+
+  // Separate rounded thumb with a small joint.
+  const thumb=group(wrist,side*.075,-.075,.065);
+  thumb.rotation.z=-side*.38;
+  ball(thumb,0,0,0,.037,.052,.038,skin,"skin");
+  ball(thumb,0,-.043,.008,.032,.040,.034,skin,"skin");
+
+  // Small sleeve-to-hand transition cuff.
+  const cuff=part(
+   wrist,new THREE.TorusGeometry(.083,.014,8,20),
+   girl?"#ffe0ed":"#d7e7f5",0,-.005,.012
+  );
+  cuff.rotation.x=Math.PI/2;
  }
 
  // Hand-held 3D action props.
@@ -223,8 +353,24 @@ function makeHero(x,shirt,skin,hair,style="boy"){
   const ankle=group(knee,0,-.29,0);
   ankles.push(ankle);
   ball(ankle,0,0,0,.075,.075,.075,pants);
+
+  // Main rounded sneaker body and toe cap.
   ball(ankle,0,-.035,.105,.145,.085,.22,shoes);
-  ball(ankle,0,-.015,.275,.095,.03,.045,girl?"#f4a8c5":"#d5e4f5");
+  const toe=ball(ankle,0,-.015,.275,.095,.03,.045,girl?"#f4a8c5":"#d5e4f5");
+  toe.userData.shoeDetail="toe";
+
+  // Soft, visible rubber sole.
+  const sole=ball(ankle,0,-.105,.145,.15,.032,.235,"#f4f4f4");
+  sole.userData.shoeDetail="sole";
+
+  // Tongue and three tiny lace knots.
+  const tongue=ball(ankle,0,.025,.155,.065,.025,.105,girl?"#f4a8c5":"#d5e4f5");
+  tongue.userData.shoeDetail="tongue";
+
+  for(let lace=0;lace<3;lace++){
+   const knot=ball(ankle,0,.035,.105+lace*.052,.018,.012,.025,"#ffffff");
+   knot.userData.shoeDetail="lace";
+  }
  }
 
  if(girl){
@@ -242,7 +388,7 @@ function makeHero(x,shirt,skin,hair,style="boy"){
  shadow.rotation.x=-Math.PI/2;
 
  return {
-  root,body,torso,head,haircap,mouth,eyes,brows,pupils,glints,lids,
+  root,body,torso,head,haircap,mouth,eyes,eyeWhites,brows,pupils,glints,lids,cheeks,lashes,noses,
   arms,elbows,wrists,legs,knees,ankles,actionProps,
   action:"idle",t:0,emotion:"happy",
   talkUntil:0,base:{shirt,skin,hair},style
@@ -1838,7 +1984,552 @@ function finishFirstTenCharacter(h,name){
  if(height) h.root.scale.y=height;
 }
 
+
+
+
+
+function applyCharacterHairIdentity(h){
+ const profiles={
+  "Aarav":[-.12,.04,.37,.22,.22,.18,.08,"spike"],
+  "Mintu":[.10,.00,.38,.25,.19,.20,.12,"curl"],
+  "Meera":[-.18,.02,.35,.20,.24,.18,.12,"flower"],
+  "Tara":[.16,.04,.36,.21,.22,.18,.10,"clip"],
+  "Arjun":[-.20,.08,.34,.24,.24,.18,.06,"spike"],
+  "Anaya":[.02,.06,.37,.24,.24,.19,.12,"flower"],
+  "Rohan":[.20,.02,.35,.22,.20,.19,.08,"spike"],
+  "Kiara":[-.14,.05,.38,.23,.25,.18,.14,"bow"],
+  "Zayan":[.12,.09,.34,.24,.22,.18,.08,"spike"],
+  "Luma":[-.04,.08,.39,.25,.25,.20,.15,"star"],
+  "Dadaji":[.18,-.03,.34,.23,.17,.18,.05,"side"],
+  "Mother":[-.16,.02,.37,.23,.23,.19,.14,"clip"],
+  "Father":[.14,-.02,.34,.23,.18,.19,.05,"side"],
+  "Chotu":[-.04,.10,.39,.25,.25,.20,.12,"curl"],
+  "Nisha":[.12,.06,.37,.24,.24,.19,.14,"flower"],
+  "Dev":[-.18,.04,.35,.22,.21,.18,.07,"spike"],
+  "Dr Tara":[.16,.03,.37,.22,.22,.18,.12,"clip"],
+  "Veer":[-.12,-.02,.34,.24,.18,.19,.05,"side"],
+  "King Rey":[.08,.07,.36,.25,.23,.19,.08,"crown"],
+  "Queen Mira":[-.16,.08,.39,.25,.25,.20,.15,"crown"],
+  "Robo":[.02,.08,.37,.25,.23,.20,.08,"antenna"],
+  "Kaito":[.18,.04,.35,.23,.21,.18,.07,"spike"],
+  "Aira":[-.10,.08,.39,.25,.25,.20,.15,"bow"],
+  "Fufu":[.10,.02,.38,.24,.23,.20,.10,"curl"],
+  "Arin":[-.18,.03,.35,.23,.21,.18,.08,"leaf"]
+ };
+
+ const q=profiles[h.name];
+ if(!q)return;
+
+ const [x,y,z,sx,sy,sz,sideVolume,accessory]=q;
+ const hairColor=h.base.hair;
+ const body=h.body;
+
+ function hairBall(px,py,pz,ax,ay,az){
+  const o=new THREE.Mesh(
+   new THREE.SphereGeometry(1,20,14),
+   new THREE.MeshToonMaterial({color:hairColor})
+  );
+  o.position.set(px,py,pz);
+  o.scale.set(ax,ay,az);
+  o.castShadow=true;
+  o.receiveShadow=true;
+  o.userData.part="hair";
+  body.add(o);
+  return o;
+ }
+
+ function accentBall(px,py,pz,ax,ay,az,color){
+  const o=new THREE.Mesh(
+   new THREE.SphereGeometry(1,16,12),
+   new THREE.MeshToonMaterial({color})
+  );
+  o.position.set(px,py,pz);
+  o.scale.set(ax,ay,az);
+  o.castShadow=true;
+  body.add(o);
+  return o;
+ }
+
+ // Individual front fringe / bangs.
+ const fringe=hairBall(x,1.40+y,z,sx,sy,sz);
+ fringe.rotation.z=x*.65;
+
+ // Side volume gives every hairstyle a different silhouette.
+ hairBall(-.43,1.17,.13,sideVolume,.27,.16);
+ hairBall(.43,1.17,.13,sideVolume,.27,.16);
+
+ // Extra top tuft for a more expressive anime hairstyle.
+ if(accessory==="spike"){
+  const spike=hairBall(x*.5,1.62+y,.20,.105,.27,.11);
+  spike.rotation.z=-.35;
+ }else if(accessory==="curl"){
+  hairBall(x,1.62+y,.22,.15,.14,.14);
+ }else if(accessory==="antenna"){
+  const antenna=hairBall(0,1.69,.08,.055,.22,.055);
+  antenna.rotation.z=-.18;
+  accentBall(0,1.84,.08,.09,.09,.09,"#39e8ff");
+ }
+
+ // Signature accessories.
+ if(accessory==="flower"){
+  accentBall(.43,1.49,.34,.10,.10,.045,"#ff83bd");
+  accentBall(.43,1.49,.39,.045,.045,.025,"#ffe27a");
+ }else if(accessory==="clip"){
+  accentBall(-.43,1.39,.35,.13,.045,.035,"#f4c6e0");
+ }else if(accessory==="bow"){
+  accentBall(-.42,1.48,.30,.13,.085,.045,"#ef77b5");
+  accentBall(-.30,1.48,.33,.055,.055,.035,"#ffe39b");
+ }else if(accessory==="star"){
+  accentBall(.40,1.48,.34,.10,.10,.045,"#f8df75");
+ }else if(accessory==="crown"){
+  accentBall(0,1.68,-.02,.30,.065,.22,"#f7c948");
+  for(const px of [-.19,0,.19]){
+   accentBall(px,1.77,-.005,.055,.10,.055,"#fff0a6");
+  }
+ }else if(accessory==="leaf"){
+  const leaf=hairBall(.40,1.51,.22,.08,.18,.045);
+  leaf.rotation.z=-.5;
+ }else if(accessory==="side"){
+  hairBall(-.38,1.36,.24,.18,.10,.09);
+ }
+}
+
+
+function applyCharacterFootwearIdentity(h){
+ const profiles={
+  "Aarav":["#263b59","#f6c85f","#e63946"],
+  "Mintu":["#245c63","#54e2d1","#f5f5f5"],
+  "Meera":["#f7e8ee","#65b98b","#ffffff"],
+  "Tara":["#713c75","#f5c2dc","#ffda72"],
+  "Arjun":["#29384e","#d5e1eb","#d65b55"],
+  "Anaya":["#8e4772","#ffe0a6","#f7a8c8"],
+  "Rohan":["#244c68","#e9c46a","#ffffff"],
+  "Kiara":["#9a477e","#f8d7ed","#e49acb"],
+  "Zayan":["#39345f","#e6c36b","#8c79d8"],
+  "Luma":["#583d80","#f5d6ff","#b68bea"],
+  "Dadaji":["#554c45","#e5cfaa","#a7a7a7"],
+  "Mother":["#75445f","#f4d6a5","#e9a6c8"],
+  "Father":["#354d60","#d8c59b","#ffffff"],
+  "Chotu":["#80552d","#fff0b5","#e5a64c"],
+  "Nisha":["#854d70","#ffe0a8","#e68eae"],
+  "Dev":["#28536b","#f2d27a","#ffffff"],
+  "Dr Tara":["#526d86","#ffffff","#5d91c9"],
+  "Veer":["#51422f","#f5d77b","#b28b55"],
+  "King Rey":["#552b39","#e6c36b","#d4aa49"],
+  "Queen Mira":["#633d79","#ffe0a8","#bd79d5"],
+  "Robo":["#263d46","#39e8ff","#39e8ff"],
+  "Kaito":["#293440","#c2d8f5","#8da9c8"],
+  "Aira":["#87465f","#ffd6e7","#e58bb5"],
+  "Fufu":["#805027","#ffe18a","#d88928"],
+  "Arin":["#435538","#e4d69a","#8ba95d"]
+ };
+ const q=profiles[h.name];
+ if(!q)return;
+
+ const [soleColor,lacesColor,accentColor]=q;
+ h.ankles.forEach(ankle=>{
+  ankle.traverse(o=>{
+   if(!o.isMesh||!o.userData.shoeDetail)return;
+   const detail=o.userData.shoeDetail;
+   if(detail==="sole")o.material.color.set(soleColor);
+   if(detail==="lace")o.material.color.set(lacesColor);
+   if(detail==="toe"||detail==="tongue")o.material.color.set(accentColor);
+  });
+ });
+}
+
+function applyCharacterHandIdentity(h){
+ const colors={
+  "Aarav":"#ffd166","Mintu":"#51e2d1","Meera":"#ffe18a",
+  "Tara":"#ffda72","Arjun":"#d5e1eb","Anaya":"#ffe0a6",
+  "Rohan":"#e9c46a","Kiara":"#f8d7ed","Zayan":"#e6c36b",
+  "Luma":"#f5d6ff","Dadaji":"#e5cfaa","Mother":"#f4d6a5",
+  "Father":"#d8c59b","Chotu":"#fff0b5","Nisha":"#ffe0a8",
+  "Dev":"#f2d27a","Dr Tara":"#ffffff","Veer":"#f5d77b",
+  "King Rey":"#e6c36b","Queen Mira":"#ffe0a8","Robo":"#39e8ff",
+  "Kaito":"#c2d8f5","Aira":"#ffd6e7","Fufu":"#ffe18a",
+  "Arin":"#e4d69a"
+ };
+ const color=colors[h.name];
+ if(!color)return;
+
+ h.wrists.forEach(w=>{
+  w.traverse(o=>{
+   if(o.isMesh&&o.geometry?.type==="TorusGeometry"){
+    o.material.color.set(color);
+   }
+  });
+ });
+}
+
+function applyCharacterOutfitIdentity(h){
+ const profiles={
+  "Aarav":["#e63946","#ffd166","adventure"],
+  "Mintu":["#d48a39","#51e2d1","inventor"],
+  "Meera":["#3caa76","#ffe18a","nature"],
+  "Tara":["#ec83ba","#ffda72","royal"],
+  "Arjun":["#9e3442","#d5e1eb","warrior"],
+  "Anaya":["#e58ab7","#ffe0a6","flower"],
+  "Rohan":["#367b9b","#e9c46a","sport"],
+  "Kiara":["#d76ba5","#f8d7ed","fashion"],
+  "Zayan":["#6656a8","#e6c36b","adventure"],
+  "Luma":["#9364c9","#f5d6ff","magic"],
+  "Dadaji":["#8a745e","#e5cfaa","classic"],
+  "Mother":["#b65f91","#f4d6a5","elegant"],
+  "Father":["#426b83","#d8c59b","classic"],
+  "Chotu":["#e5a64c","#fff0b5","cute"],
+  "Nisha":["#cf6d9d","#ffe0a8","flower"],
+  "Dev":["#397b9b","#f2d27a","sport"],
+  "Dr Tara":["#547b9b","#ffffff","medical"],
+  "Veer":["#a77a43","#f5d77b","police"],
+  "King Rey":["#a72e43","#e6c36b","royal"],
+  "Queen Mira":["#a75bd1","#ffe0a8","royal"],
+  "Robo":["#527d83","#39e8ff","robot"],
+  "Kaito":["#343a40","#c2d8f5","cool"],
+  "Aira":["#c1121f","#ffd6e7","magic"],
+  "Fufu":["#d88928","#ffe18a","cute"],
+  "Arin":["#718b4d","#e4d69a","nature"]
+ };
+
+ const q=profiles[h.name];
+ if(!q)return;
+
+ const [accent,trim,style]=q;
+ const b=h.body;
+
+ const material=c=>new THREE.MeshToonMaterial({color:c});
+
+ function box(x,y,z,w,ht,d,c){
+  const o=new THREE.Mesh(new THREE.BoxGeometry(w,ht,d),material(c));
+  o.position.set(x,y,z);
+  o.castShadow=true;
+  o.receiveShadow=true;
+  b.add(o);
+  return o;
+ }
+
+ function ball(x,y,z,sx,sy,sz,c){
+  const o=new THREE.Mesh(new THREE.SphereGeometry(1,18,14),material(c));
+  o.position.set(x,y,z);
+  o.scale.set(sx,sy,sz);
+  o.castShadow=true;
+  b.add(o);
+  return o;
+ }
+
+ function ring(x,y,z,r,t,c){
+  const o=new THREE.Mesh(new THREE.TorusGeometry(r,t,8,24),material(c));
+  o.position.set(x,y,z);
+  o.rotation.x=Math.PI/2;
+  b.add(o);
+  return o;
+ }
+
+ // Character-specific chest emblem.
+ ball(0,-.12,.326,.105,.105,.035,trim);
+
+ // Costume-specific front decoration.
+ if(style==="royal"||style==="elegant"||style==="magic"){
+  ring(0,.29,.22,.145,.018,trim);
+  ball(0,.12,.34,.055,.075,.035,accent);
+ }else if(style==="inventor"||style==="medical"||style==="robot"){
+  box(0,-.16,.337,.20,.17,.035,accent);
+  ball(0,-.16,.36,.045,.045,.025,trim);
+ }else if(style==="police"||style==="warrior"||style==="adventure"){
+  box(0,-.43,.325,.58,.075,.045,accent);
+  box(0,-.43,.355,.105,.09,.025,trim);
+ }else if(style==="nature"||style==="flower"||style==="cute"){
+  ball(0,-.43,.30,.16,.07,.045,accent);
+  ball(0,-.43,.35,.055,.055,.025,trim);
+ }else{
+  box(0,-.43,.325,.56,.065,.04,accent);
+  box(0,-.43,.35,.10,.075,.025,trim);
+ }
+
+ // Two small costume pockets / decorative panels.
+ for(const side of [-1,1]){
+  if(style==="royal"||style==="elegant"){
+   ball(side*.23,-.12,.335,.045,.055,.025,trim);
+  }else{
+   box(side*.22,-.22,.325,.105,.12,.025,accent);
+   ball(side*.22,-.22,.345,.018,.018,.012,trim);
+  }
+ }
+
+ // Small shoulder highlights.
+ if(style==="warrior"||style==="adventure"||style==="police"){
+  for(const side of [-1,1]){
+   ball(side*.37,.045,.12,.12,.105,.10,accent);
+   ball(side*.37,.045,.205,.035,.035,.02,trim);
+  }
+ }
+
+ // A small signature pendant for selected characters.
+ if(["Meera","Tara","Anaya","Kiara","Luma","Mother","Nisha","Queen Mira","Aira"].includes(h.name)){
+  ring(0,.30,.245,.105,.014,trim);
+  ball(0,.16,.34,.045,.06,.025,accent);
+ }
+}
+
+function applyCharacterFaceIdentity(h){
+ const profiles={
+  "Aarav":[1.08,1.06,1.00,1.00,1.00,1.00,"#ff9eae",1.00,1.00,1.08,.02],
+  "Mintu":[1.12,.94,1.12,1.04,1.12,1.00,"#f59cab",1.00,.92,1.12,-.04],
+  "Meera":[1.02,1.14,.92,1.00,1.08,1.04,"#ff91b5",1.12,1.12,1.02,.05],
+  "Tara":[1.10,1.08,.94,.94,1.04,1.00,"#f49ac2",1.18,1.12,1.06,.08],
+  "Arjun":[.96,1.02,1.12,1.08,.96,.94,"#e98c9a",.92,.96,.96,-.08],
+  "Anaya":[1.14,1.12,.92,.94,1.10,1.04,"#ff9fbd",1.16,1.14,1.10,.06],
+  "Rohan":[1.02,.96,1.08,1.02,1.00,.96,"#ee9a9e",.96,.94,1.02,-.03],
+  "Kiara":[1.16,1.10,.90,.92,1.14,1.08,"#ff8fbd",1.22,1.16,1.12,.10],
+  "Zayan":[.98,1.08,1.06,1.00,.94,.96,"#e994a8",.94,1.04,.98,-.10],
+  "Luma":[1.20,1.16,.88,.92,1.12,1.10,"#ffa0d0",1.24,1.20,1.14,.12],
+  "Dadaji":[.92,.90,1.12,1.10,.90,.88,"#c98286",.82,.82,.92,-.12],
+  "Mother":[1.10,1.08,.94,.96,1.08,1.04,"#ff9cbd",1.12,1.10,1.08,.06],
+  "Father":[.94,.96,1.12,1.08,.92,.92,"#d98d91",.88,.90,.96,-.08],
+  "Chotu":[1.20,1.14,.88,.90,1.16,1.12,"#ff9ab8",1.12,1.08,1.16,.02],
+  "Nisha":[1.16,1.12,.90,.92,1.12,1.08,"#ffa0c3",1.20,1.16,1.12,.08],
+  "Dev":[1.04,1.00,1.04,1.00,.98,.96,"#ec9aa2",1.00,.98,1.02,-.02],
+  "Dr Tara":[1.08,1.08,.94,.96,1.02,1.00,"#f19bb5",1.12,1.10,1.06,.06],
+  "Veer":[.92,.96,1.14,1.12,.90,.90,"#d98b85",.86,.90,.94,-.12],
+  "King Rey":[1.02,1.04,1.08,1.08,.94,.94,"#e49b83",.94,.96,1.00,-.06],
+  "Queen Mira":[1.16,1.14,.90,.92,1.14,1.10,"#ffa0c8",1.22,1.18,1.14,.10],
+  "Robo":[1.10,1.08,.96,1.00,.92,.92,"#7de7ed",.90,.94,1.02,0],
+  "Kaito":[.96,1.02,1.04,1.02,.94,.94,"#d4a0a2",.92,.98,.98,-.06],
+  "Aira":[1.18,1.16,.88,.90,1.14,1.10,"#ff9bc6",1.24,1.18,1.14,.12],
+  "Fufu":[1.12,1.00,1.10,1.04,1.08,1.02,"#ffb16f",.98,.96,1.08,-.02],
+  "Arin":[1.00,1.02,1.06,1.04,.96,.96,"#d9a17e",.94,.98,1.00,-.04]
+ };
+
+ const q=profiles[h.name];
+ if(!q)return;
+
+ const [ew,eh,nw,nh,cw,ch,cheekColor,lw,lh,mw,browTilt]=q;
+
+ h.eyeWhites.forEach(o=>{o.scale.x*=ew;o.scale.y*=eh});
+ h.eyes.forEach(o=>{o.scale.x*=ew;o.scale.y*=eh});
+ h.pupils.forEach(o=>{o.scale.x*=ew;o.scale.y*=eh});
+ h.lids.forEach(o=>{o.scale.x*=ew;o.scale.y*=eh});
+ h.glints.forEach(pair=>pair.forEach(o=>{o.scale.x*=ew;o.scale.y*=eh}));
+
+ h.noses.forEach(o=>{o.scale.x*=nw;o.scale.y*=nh});
+ h.cheeks.forEach(o=>{
+  o.scale.x*=cw;
+  o.scale.y*=ch;
+  o.material.color.set(cheekColor);
+ });
+ h.lashes.forEach(o=>{o.scale.x*=lw;o.scale.y*=lh});
+ h.brows.forEach((o,i)=>{o.rotation.z+=(i===0?-browTilt:browTilt)});
+ h.mouth.scale.x*=mw;
+}
+
+
+function applyCharacterBodyShape(h){
+ const profiles={
+  "Aarav":[1.02,1.02,1.00,1.00,1.00,1.00,1.00],
+  "Mintu":[1.04,1.00,1.12,1.06,1.08,1.06,1.02],
+  "Meera":[.98,1.04,.96,.98,.96,.96,.98],
+  "Tara":[1.04,1.02,1.00,.98,1.00,1.00,.98],
+  "Arjun":[.98,1.00,1.08,1.06,1.06,1.08,1.06],
+  "Anaya":[1.02,1.04,.98,.98,.98,.98,.98],
+  "Rohan":[1.00,1.00,1.04,1.02,1.04,1.02,1.04],
+  "Kiara":[1.04,1.04,.98,.96,.98,.98,.96],
+  "Zayan":[.98,1.02,1.02,1.00,1.02,1.02,1.02],
+  "Luma":[1.06,1.08,.94,.94,.94,.94,.94],
+  "Dadaji":[1.04,1.00,1.04,1.04,1.02,.98,.96],
+  "Mother":[1.02,1.04,1.02,1.00,1.02,1.00,.98],
+  "Father":[.98,1.00,1.10,1.08,1.08,1.06,1.06],
+  "Chotu":[1.10,1.08,1.08,1.06,1.04,1.02,.96],
+  "Nisha":[1.04,1.06,.98,.96,.98,.96,.96],
+  "Dev":[1.00,1.00,1.00,1.00,1.00,1.00,1.00],
+  "Dr Tara":[1.02,1.04,.98,.98,1.00,.98,.98],
+  "Veer":[.98,1.00,1.10,1.08,1.08,1.08,1.06],
+  "King Rey":[1.04,1.04,1.12,1.08,1.10,1.06,1.04],
+  "Queen Mira":[1.06,1.08,1.00,.98,1.00,1.00,.98],
+  "Robo":[1.02,1.02,1.12,1.10,1.12,1.08,1.08],
+  "Kaito":[.98,1.02,.96,.96,.98,.96,1.02],
+  "Aira":[1.06,1.08,.96,.94,.96,.94,.94],
+  "Fufu":[1.10,1.04,1.12,1.10,1.08,1.04,1.00],
+  "Arin":[1.00,1.02,1.04,1.02,1.04,1.02,1.02]
+ };
+
+ const q=profiles[h.name];
+ if(!q)return;
+
+ const [headX,headY,bodyX,bodyY,bodyZ,armX,legX]=q;
+
+ h.head.scale.x*=headX;
+ h.head.scale.y*=headY;
+
+ h.torso.scale.x*=bodyX;
+ h.torso.scale.y*=bodyY;
+ h.torso.scale.z*=bodyZ;
+
+ // Keep limbs attached to their existing animation hierarchy.
+ h.arms.forEach(a=>a.scale.x*=armX);
+ h.legs.forEach(l=>l.scale.x*=legX);
+}
+
+function applyCharacterSkinIdentity(h){
+ const tones={
+  "Aarav":"#f0bd98",
+  "Mintu":"#d99b72",
+  "Meera":"#f5c6a8",
+  "Tara":"#c98b68",
+  "Arjun":"#b97855",
+  "Anaya":"#e8b99b",
+  "Rohan":"#c98d68",
+  "Kiara":"#f0c4a8",
+  "Zayan":"#9d684d",
+  "Luma":"#f4d3c9",
+  "Dadaji":"#b77e5d",
+  "Mother":"#e2ad8e",
+  "Father":"#a96f50",
+  "Chotu":"#e7b38c",
+  "Nisha":"#d99b83",
+  "Dev":"#bd805d",
+  "Dr Tara":"#efc3aa",
+  "Veer":"#986044",
+  "King Rey":"#bd815c",
+  "Queen Mira":"#e7b5a3",
+  "Robo":"#d9e5e8",
+  "Kaito":"#d2a184",
+  "Aira":"#f1c9b8",
+  "Fufu":"#e5ad70",
+  "Arin":"#b9825d"
+ };
+
+ const skin=tones[h.name];
+ if(!skin)return;
+
+ h.body.traverse(o=>{
+  if(o.isMesh&&o.userData.part==="skin"){
+   o.material.color.set(skin);
+  }
+ });
+
+ h.base.skin=skin;
+}
+
+function applyCharacterDiversity(h){
+ const profiles={
+  "Aarav":[1.00,1.04,.98,1.02,1.00,1.00,1.00,1.02,1.00,1.02,1.04],
+  "Mintu":[1.08,1.02,1.06,1.08,1.00,1.04,1.04,1.00,1.02,.98,1.08],
+  "Meera":[1.02,1.06,.98,.94,1.00,.98,.96,1.00,.96,1.00,1.00],
+  "Tara":[1.04,1.02,1.00,.96,1.02,.98,.98,1.00,.96,.98,1.04],
+  "Arjun":[.96,1.02,1.00,1.08,1.02,1.06,1.08,1.04,1.06,1.04,.96],
+  "Anaya":[1.04,1.04,.98,.98,1.00,.98,.98,1.00,.98,1.00,1.04],
+  "Rohan":[1.02,.98,1.04,1.04,1.00,1.02,1.02,1.00,1.02,1.00,1.00],
+  "Kiara":[1.04,1.02,1.00,.96,1.00,.98,.98,1.00,.96,.98,1.05],
+  "Zayan":[.96,1.04,1.00,.98,1.00,1.02,1.00,1.02,1.02,1.02,.96],
+  "Luma":[1.02,1.08,.98,.92,.98,.94,.94,.98,.94,.98,1.02],
+  "Dadaji":[1.04,1.00,1.02,1.02,.98,1.02,.98,.98,.98,.98,.98],
+  "Mother":[1.02,1.04,1.00,.98,1.00,.98,.98,1.00,.98,1.00,1.02],
+  "Father":[.98,1.02,1.04,1.08,1.02,1.06,1.06,1.02,1.06,1.04,.98],
+  "Chotu":[1.12,1.08,1.00,.94,.96,.96,.92,.94,.92,.92,1.08],
+  "Nisha":[1.06,1.04,.98,.96,1.00,.98,.96,.98,.96,.98,1.04],
+  "Dev":[1.00,1.00,1.02,1.00,1.00,1.00,1.00,1.00,1.00,1.00,1.00],
+  "Dr Tara":[1.02,1.04,1.00,.98,1.00,.98,.98,1.00,.98,1.00,1.02],
+  "Veer":[.98,1.00,1.04,1.08,1.02,1.06,1.06,1.04,1.06,1.04,.98],
+  "King Rey":[1.04,1.04,1.02,1.08,1.02,1.06,1.04,1.02,1.04,1.02,1.02],
+  "Queen Mira":[1.06,1.06,1.00,.96,1.00,.98,.96,1.00,.96,.98,1.06],
+  "Robo":[1.04,1.00,1.06,1.10,1.04,1.08,1.08,1.04,1.06,1.04,1.00],
+  "Kaito":[.98,1.04,1.02,.98,1.00,1.02,1.00,1.02,1.02,1.02,.98],
+  "Aira":[1.04,1.08,.98,.92,.98,.94,.94,.98,.94,.98,1.04],
+  "Fufu":[1.10,1.06,1.02,1.04,1.06,1.04,1.00,1.00,.98,.96,1.08],
+  "Arin":[1.00,1.02,1.04,1.04,1.00,1.04,1.02,1.02,1.02,1.02,1.00]
+ };
+
+ const q=profiles[h.name];
+ if(!q)return;
+
+ const [hx,hy,hz,tx,ty,tz,ax,ay,lx,ly,eyeGap]=q;
+
+ // Different head silhouettes and torso builds.
+ h.head.scale.x*=hx;
+ h.head.scale.y*=hy;
+ h.head.scale.z*=hz;
+
+ h.torso.scale.x*=tx;
+ h.torso.scale.y*=ty;
+ h.torso.scale.z*=tz;
+
+ // Preserve the animated limb hierarchy.
+ h.arms.forEach(a=>{
+  a.scale.x*=ax;
+  a.scale.y*=ay;
+ });
+ h.legs.forEach(l=>{
+  l.scale.x*=lx;
+  l.scale.y*=ly;
+ });
+
+ // Character-specific eye spacing and iris proportions.
+ h.eyes.forEach(e=>{e.position.x*=eyeGap});
+ h.pupils.forEach(e=>{e.position.x*=eyeGap});
+ h.brows.forEach(e=>{e.position.x*=eyeGap});
+ h.lids.forEach(e=>{e.position.x*=eyeGap});
+ h.glints.forEach(pair=>pair.forEach(e=>{e.position.x*=eyeGap}));
+
+ h.mouth.scale.x*=hx;
+}
+
+function applyAnimeEyeStyle(h){
+ const profiles={
+  "Aarav":["#24c9d8",1.08,1.08],
+  "Mintu":["#65bd83",1.12,1.04],
+  "Meera":["#62a8ed",1.04,1.12],
+  "Tara":["#a77be8",1.10,1.10],
+  "Arjun":["#d65b55",1.04,1.02],
+  "Anaya":["#35a9c5",1.12,1.12],
+  "Rohan":["#65b99b",1.02,1.04],
+  "Kiara":["#e49acb",1.13,1.10],
+  "Zayan":["#8c79d8",1.03,1.06],
+  "Luma":["#b68bea",1.16,1.16],
+  "Dadaji":["#8796a5",0.94,0.94],
+  "Mother":["#bd83c5",1.08,1.08],
+  "Father":["#648eae",0.98,1.00],
+  "Chotu":["#e5a64c",1.18,1.12],
+  "Nisha":["#e68eae",1.14,1.12],
+  "Dev":["#4d9bc2",1.04,1.02],
+  "Dr Tara":["#5d91c9",1.08,1.08],
+  "Veer":["#b28b55",0.98,1.00],
+  "King Rey":["#d4aa49",1.02,1.04],
+  "Queen Mira":["#bd79d5",1.12,1.14],
+  "Robo":["#39e8ff",1.08,1.08],
+  "Kaito":["#c2d8f5",1.02,1.04],
+  "Aira":["#e58bb5",1.14,1.12],
+  "Fufu":["#d88928",1.12,1.06],
+  "Arin":["#8ba95d",1.06,1.04]
+ };
+
+ const profile=profiles[h.name];
+ if(!profile)return;
+
+ const [color,width,height]=profile;
+ h.eyes.forEach(eye=>{
+  eye.material.color.set(color);
+  eye.scale.x*=width;
+  eye.scale.y*=height;
+  eye.userData.baseScaleY=eye.scale.y;
+ });
+}
+
 function resize(){if(!renderer||recording)return;const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+function captureCharacterFaceBases(h){
+ h.eyes.forEach(o=>{
+  o.userData.faceBasePosition=o.position.clone();
+  o.userData.baseScaleY=o.scale.y;
+ });
+ h.pupils.forEach(o=>o.userData.faceBasePosition=o.position.clone());
+ h.glints.forEach(pair=>pair.forEach(o=>{
+  o.userData.faceBasePosition=o.position.clone();
+ }));
+ h.brows.forEach(o=>{
+  o.userData.faceBasePosition=o.position.clone();
+  o.userData.faceBaseRotation=o.rotation.z;
+ });
+}
+
 function init(){scene=new THREE.Scene();scene.background=new THREE.Color("#94c9ee");scene.fog=new THREE.Fog("#94c9ee",450,1000);camera=new THREE.PerspectiveCamera(46,16/9,.1,1100);camera.position.set(108,78,150);renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;stage.appendChild(renderer.domElement);const hemiLight=new THREE.HemisphereLight("#eaf7ff","#68794c",2.0);scene.add(hemiLight);scene.userData.hemiLight=hemiLight;const sun=new THREE.DirectionalLight("#fff0d5",2.6);scene.userData.sunLight=sun;sun.position.set(-22,32,16);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-220;sun.shadow.camera.right=220;sun.shadow.camera.top=220;sun.shadow.camera.bottom=-220;scene.add(sun);applySunTime(Number($("sunTime").value));
 scene.userData.worlds={village:buildWorld("village"),city:buildWorld("city"),beach:buildWorld("beach")};scene.userData.worlds.city.visible=false;scene.userData.worlds.beach.visible=false;heroes=[
 makeHero(-3.0,"#ff9b62","#f3c5a4","#593b35","boy"),
@@ -1897,6 +2588,17 @@ extraCharacters.forEach((c,i)=>{
  heroes.push(h);
 });
 
+heroes.forEach(applyCharacterDiversity);
+heroes.forEach(applyCharacterBodyShape);
+heroes.forEach(applyAnimeEyeStyle);
+heroes.forEach(applyCharacterFaceIdentity);
+heroes.forEach(applyCharacterHairIdentity);
+heroes.forEach(applyCharacterOutfitIdentity);
+heroes.forEach(applyCharacterHandIdentity);
+heroes.forEach(applyCharacterFootwearIdentity);
+heroes.forEach(captureCharacterFaceBases);
+heroes.forEach(applyCharacterSkinIdentity);
+
 // Uniformly enlarge every character after all individual character presets.
 heroes.forEach(h=>{
  h.root.scale.multiplyScalar(4);
@@ -1915,9 +2617,9 @@ selected=0;
 renderMapCharacters();
 updateCharacterStore();
 setupJoystick();clock=new THREE.Clock();resize();new ResizeObserver(resize).observe(stage);gestures();$("loading").remove();$("status").textContent="● Studio ready";animate()}
-function gestures(){let down=false,moved=false,lastX=0,lastY=0,pinchStart=0;const ray=new THREE.Raycaster(),p=new THREE.Vector2();renderer.domElement.addEventListener("pointerdown",e=>{down=true;moved=false;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener("pointermove",e=>{if(!down)return;let dx=e.clientX-lastX,dy=e.clientY-lastY;if(Math.abs(dx)+Math.abs(dy)>3)moved=true;lastX=e.clientX;lastY=e.clientY;camera.position.applyAxisAngle(new THREE.Vector3(0,1,0),-dx*.008);camera.position.y=THREE.MathUtils.clamp(camera.position.y+dy*.035,3,145);camera.lookAt(0,0,0)});renderer.domElement.addEventListener("pointerup",e=>{down=false;if(moved)return;const r=renderer.domElement.getBoundingClientRect();p.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(p,camera);const hits=ray.intersectObjects(heroes.filter(h=>h.onMap).map(h=>h.root),true);if(hits.length){let o=hits[0].object;while(o&&!heroes.some(h=>h.root===o))o=o.parent;let n=heroes.findIndex(h=>h.root===o);if(n>=0)selectHero(n)}});renderer.domElement.addEventListener("wheel",e=>zoom(e.deltaY>0?1.09:.92),{passive:true});
+function gestures(){let down=false,moved=false,lastX=0,lastY=0,pinchStart=0;const ray=new THREE.Raycaster(),p=new THREE.Vector2();renderer.domElement.addEventListener("pointerdown",e=>{down=true;moved=false;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener("pointermove",e=>{if(!down)return;let dx=e.clientX-lastX,dy=e.clientY-lastY;if(Math.abs(dx)+Math.abs(dy)>3)moved=true;lastX=e.clientX;lastY=e.clientY;const target=follow&&selected>=0&&heroes[selected]?.onMap?heroes[selected].root.position:new THREE.Vector3(0,0,0);const offset=camera.position.clone().sub(target);offset.applyAxisAngle(new THREE.Vector3(0,1,0),-dx*.008);offset.y=THREE.MathUtils.clamp(offset.y+dy*.035,3,145);camera.position.copy(target).add(offset);if(follow&&selected>=0&&heroes[selected]?.onMap)followOffset.copy(offset).multiplyScalar(farFollow?1/1.8:1);camera.lookAt(target.x,follow?target.y+4:0,target.z)});renderer.domElement.addEventListener("pointerup",e=>{down=false;if(moved)return;const r=renderer.domElement.getBoundingClientRect();p.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(p,camera);const hits=ray.intersectObjects(heroes.filter(h=>h.onMap).map(h=>h.root),true);if(hits.length){let o=hits[0].object;while(o&&!heroes.some(h=>h.root===o))o=o.parent;let n=heroes.findIndex(h=>h.root===o);if(n>=0)selectHero(n)}});renderer.domElement.addEventListener("wheel",e=>zoom(e.deltaY>0?1.09:.92),{passive:true});
 let lastDist=0;renderer.domElement.addEventListener("touchstart",e=>{if(e.touches.length===2){lastDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY)}},{passive:true});renderer.domElement.addEventListener("touchmove",e=>{if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(lastDist)zoom(d>lastDist?.97:1.03);lastDist=d}},{passive:true})}
-function zoom(f){camera.position.multiplyScalar(f);camera.position.clampLength(7,260);camera.lookAt(0,0,0)}
+function zoom(f){const target=follow&&selected>=0&&heroes[selected]?.onMap?heroes[selected].root.position:new THREE.Vector3(0,0,0);const offset=camera.position.clone().sub(target).multiplyScalar(f);offset.clampLength(7,260);camera.position.copy(target).add(offset);if(follow&&selected>=0&&heroes[selected]?.onMap)followOffset.copy(offset).multiplyScalar(farFollow?1/1.8:1);camera.lookAt(target.x,follow?target.y+4:0,target.z)}
 function msg(t){$("message").textContent=t}
 
 
@@ -1966,7 +2668,7 @@ function addHeroToMap(i){
   h.onMap=true;
   h.root.visible=true;
   const count=heroes.filter(x=>x.onMap).length-1;
-  h.root.position.set((count%4-1.5)*2.4,0,-Math.floor(count/4)*2.4);
+  h.root.position.set((count%4-1.5)*CHARACTER_SPAWN_SPACING,0,-Math.floor(count/4)*CHARACTER_SPAWN_SPACING);
   msg((h.name||"Character")+" added to map.");
  }else{
   msg((h.name||"Character")+" is already on map.");
@@ -2019,6 +2721,7 @@ function selectHero(i){
 }
 function action(a){
  if(!importedActive&&(selected<0||!heroes[selected]?.onMap)){msg("Pehle Map se character select karo.");return;}
+ continuousMove=!importedActive&&(a==="walk"||a==="run");
  if(importedActive && importedMixer){
   const words={
    walk:["walk","walking"],run:["run","running"],dance:["dance","dancing"],
@@ -2377,7 +3080,7 @@ function importAnimeCharacter(file){
 function speak(text){if(selected<0||!heroes[selected]?.onMap)return;const h=heroes[selected];h.talkUntil=performance.now()+Math.max(1700,text.length*65);h.action="talk";msg(text);if(voice&&"speechSynthesis"in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang="hi-IN";speechSynthesis.speak(u)}}
 function emotion(e){if(selected<0||!heroes[selected]?.onMap){msg("Pehle Map se character select karo.");return;}const h=heroes[selected];h.emotion=e;h.mouth.material.color.set(e==="angry"?"#8d2525":e==="sad"?"#4776a8":"#6f302c");h.mouth.scale.y=e==="surprised"?.045:e==="happy"?.018:.012;h.eyes.forEach(o=>o.scale.y=(o.userData.baseScaleY||.132)*(e==="sad"?.7:1));msg(`Expression: ${e}`)}
 function move(d){
- if(selected<0||!heroes[selected]?.onMap){msg("Pehle Map se character select karo.");return;}const h=heroes[selected],s=2.4;h.action="walk";if(d==="forward")h.root.position.z-=s;if(d==="back")h.root.position.z+=s;if(d==="left")h.root.position.x-=s;if(d==="right")h.root.position.x+=s;h.root.rotation.y=({forward:0,back:Math.PI,left:Math.PI/2,right:-Math.PI/2})[d];h.root.position.x=THREE.MathUtils.clamp(h.root.position.x,-50,50);h.root.position.z=THREE.MathUtils.clamp(h.root.position.z,-50,50)}
+ if(selected<0||!heroes[selected]?.onMap){msg("Pehle Map se character select karo.");return;}continuousMove=false;const h=heroes[selected],s=8;h.action="walk";if(d==="forward")h.root.position.z-=s;if(d==="back")h.root.position.z+=s;if(d==="left")h.root.position.x-=s;if(d==="right")h.root.position.x+=s;h.root.rotation.y=({forward:0,back:Math.PI,left:Math.PI/2,right:-Math.PI/2})[d];h.root.position.x=THREE.MathUtils.clamp(h.root.position.x,-WORLD_LIMIT,WORLD_LIMIT);h.root.position.z=THREE.MathUtils.clamp(h.root.position.z,-WORLD_LIMIT,WORLD_LIMIT)}
 
 function setupJoystick(){
  const base=$("moveJoystick"),knob=$("joystickKnob"),run=$("joystickRun");
@@ -2429,12 +3132,19 @@ function setupJoystick(){
 
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),now=performance.now();if(importedMixer&&importedActive)importedMixer.update(dt);
 if((Math.abs(joystickX)>.08||Math.abs(joystickY)>.08)&&selected>=0&&heroes[selected]?.onMap){
+ continuousMove=false;
  const h=heroes[selected];
- const speed=joystickRun?5.2:2.6;
+ const speed=joystickRun?17:9.5;
  h.action=joystickRun?"run":"walk";
- h.root.position.x=THREE.MathUtils.clamp(h.root.position.x+joystickX*speed*dt,-50,50);
- h.root.position.z=THREE.MathUtils.clamp(h.root.position.z+joystickY*speed*dt,-50,50);
+ h.root.position.x=THREE.MathUtils.clamp(h.root.position.x+joystickX*speed*dt,-WORLD_LIMIT,WORLD_LIMIT);
+ h.root.position.z=THREE.MathUtils.clamp(h.root.position.z+joystickY*speed*dt,-WORLD_LIMIT,WORLD_LIMIT);
  h.root.rotation.y=Math.atan2(-joystickX,-joystickY)+Math.PI;
+}
+if(continuousMove&&selected>=0&&heroes[selected]?.onMap){
+ const h=heroes[selected];
+ const speed=h.action==="run"?18:10;
+ h.root.position.x=THREE.MathUtils.clamp(h.root.position.x+Math.sin(h.root.rotation.y)*speed*dt,-WORLD_LIMIT,WORLD_LIMIT);
+ h.root.position.z=THREE.MathUtils.clamp(h.root.position.z+Math.cos(h.root.rotation.y)*speed*dt,-WORLD_LIMIT,WORLD_LIMIT);
 }
 heroes.forEach((h,i)=>{h.t+=dt;const t=h.t;if(auto&&i===selected&&h.onMap){h.action="walk";h.root.position.x=Math.sin(t*.45+i*Math.PI)*8+(i?3:-3);h.root.position.z=Math.cos(t*.45+i*Math.PI)*7}
 h.legs.forEach(l=>l.rotation.set(0,0,0));
@@ -2444,7 +3154,7 @@ h.arms.forEach(a=>a.rotation.set(0,0,0));
 h.arms.forEach(a=>a.position.z=0);
 h.elbows.forEach(a=>a.rotation.set(0,0,0));
 h.wrists.forEach(a=>a.rotation.set(0,0,0));
-h.body.rotation.set(0,0,0);h.body.position.set(0,1.1,0);h.root.position.y=0;h.root.rotation.z=0;h.mouth.scale.y=h.emotion==="surprised"?.045:.012;
+h.body.rotation.set(0,0,0);h.body.position.set(0,1.1,0);h.root.position.y=0;h.root.rotation.z=0;h.mouth.scale.y=h.emotion==="surprised"?.045:h.emotion==="happy"?.018:.012;
 h.actionProps.apple.visible=h.action==="eat";
 h.actionProps.cup.visible=h.action==="drink";
 h.actionProps.book.visible=h.action==="hold";
@@ -2459,15 +3169,21 @@ h.lids.forEach(l=>l.scale.y=.192*blink);
 const gazeX=Math.sin(t*.65+i*1.7)*.018;
 const gazeY=Math.cos(t*.43+i)*.009;
 h.eyes.forEach((o,j)=>{
- const side=j===0?-1:1;
- o.position.set(side*.225+gazeX,.975+gazeY,.481);
- h.pupils[j].position.set(side*.225+gazeX,.965+gazeY,.512);
- h.glints[j][0].position.set(side*.19+gazeX,.915+gazeY,.534);
- h.glints[j][1].position.set(side*.255+gazeX,1.025+gazeY,.532);
+ const base=o.userData.faceBasePosition;
+ if(base)o.position.set(base.x+gazeX,base.y+gazeY,base.z);
+ const pupil=h.pupils[j],pupilBase=pupil.userData.faceBasePosition;
+ if(pupilBase)pupil.position.set(pupilBase.x+gazeX,pupilBase.y+gazeY,pupilBase.z);
+ h.glints[j].forEach(g=>{
+  const gb=g.userData.faceBasePosition;
+  if(gb)g.position.set(gb.x+gazeX,gb.y+gazeY,gb.z);
+ });
+ o.scale.y=(o.userData.baseScaleY||o.scale.y)*(h.emotion==="sad"?.7:1);
 });
 h.brows.forEach((b,j)=>{
- const side=j===0?-1:1;
- b.rotation.z=side*(.12+Math.sin(t*1.5+i)*.018);
+ const base=b.userData.faceBaseRotation;
+ const emotionTilt=h.emotion==="angry"?(j===0?-.20:.20):
+  h.emotion==="sad"?(j===0?.13:-.13):0;
+ b.rotation.z=(base??(j===0?-.12:.12))+emotionTilt+Math.sin(t*1.5+i)*.012;
 });
 
 const walking=h.action==="walk"||h.action==="run",speed=h.action==="run"?8.5:5.2;
@@ -2478,7 +3194,9 @@ if(walking){
   const swing=Math.sin(phase);
   l.rotation.x=swing*(h.action==="run"?.78:.55);
   h.knees[j].rotation.x=Math.max(0,-swing)*(h.action==="run"?1.05:.72);
-  h.ankles[j].rotation.x=-h.knees[j].rotation.x*.32-swing*.12;
+  h.ankles[j].rotation.x=
+   -h.knees[j].rotation.x*.32
+   -swing*(h.action==="run"?.32:.24);
  });
  h.arms.forEach((a,j)=>{
   const swing=Math.sin(stride+j*Math.PI);
@@ -2573,7 +3291,7 @@ if(h.action==="idle"){
  h.body.position.y+=Math.sin(t*1.8+i)*.012;
  h.body.rotation.z+=Math.sin(t*1.2+i)*.008;
 }
-if(h.talkUntil>now)h.mouth.scale.y=.035});if(follow&&selected>=0&&heroes[selected]?.onMap){const p=heroes[selected].root.position;camera.lookAt(p.x,1,p.z)}renderer.render(scene,camera)}
+if(h.talkUntil>now)h.mouth.scale.y=.035});if(follow&&selected>=0&&heroes[selected]?.onMap){const p=heroes[selected].root.position,k=1-Math.exp(-3*dt);const desired=p.clone().add(followOffset.clone().multiplyScalar(farFollow?1.8:1));camera.position.lerp(desired,k);camera.lookAt(p.x,p.y+4,p.z)}renderer.render(scene,camera)}
 function applySunTime(value){
  const level=THREE.MathUtils.clamp(value,0,100)/100;
  const sun=scene.userData.sunLight,hemi=scene.userData.hemiLight;
@@ -2617,7 +3335,17 @@ $("characterFile").addEventListener("change",e=>{
 $("applyLook").addEventListener("click",applyLook);$("speak").addEventListener("click",()=>speak($("dialogue").value.trim()||"Namaste dost!"));$("voice").addEventListener("click",()=>{voice=!voice;$("voice").textContent=voice?"🔊 Voice: On":"🔇 Voice: Off";msg(voice?"Voice enabled.":"Voice disabled.")});
 $("conversation").addEventListener("click",()=>{const old=selected;selected=0;speak("Hello dost! Aaj kya karein?");setTimeout(()=>{selected=1;speak("Chalo ek naya adventure karte hain!")},2300);setTimeout(()=>selectHero(old),4700)});
 $("auto").addEventListener("click",()=>{auto=!auto;$("auto").textContent=auto?"⏸ Auto walk: On":"▶ Auto walk: Off";msg(auto?"Automatic walk started.":"Automatic walk paused.")});
-$("resetCamera").addEventListener("click",()=>{follow=false;$("follow").textContent="👁 Follow: Off";camera.position.set(108,78,150);camera.lookAt(0,0,0)});$("follow").addEventListener("click",()=>{follow=!follow;$("follow").textContent=follow?"👁 Follow: On":"👁 Follow: Off"});
+$("resetCamera").addEventListener("click",()=>{follow=false;farFollow=false;$("follow").textContent="👁 Follow: Off";$("farFollow").textContent="🎥 Far Follow: Off";camera.position.set(108,78,150);camera.lookAt(0,0,0)});
+function setDefaultFollowOffset(){
+ followOffset.set(0,22,42);
+ if(selected>=0&&heroes[selected]?.onMap){
+  const p=heroes[selected].root.position;
+  camera.position.copy(p).add(followOffset);
+  camera.lookAt(p.x,p.y+4,p.z);
+ }
+}
+$("follow").addEventListener("click",()=>{if(follow&&!farFollow){follow=false}else{if(!follow)setDefaultFollowOffset();follow=true;farFollow=false}$("follow").textContent=follow&&!farFollow?"👁 Follow: On":"👁 Follow: Off";$("farFollow").textContent=follow&&farFollow?"🎥 Far Follow: On":"🎥 Far Follow: Off"});
+$("farFollow").addEventListener("click",()=>{if(follow&&farFollow){follow=false;farFollow=false}else{if(!follow)setDefaultFollowOffset();follow=true;farFollow=true}$("follow").textContent=follow&&!farFollow?"👁 Follow: On":"👁 Follow: Off";$("farFollow").textContent=follow&&farFollow?"🎥 Far Follow: On":"🎥 Far Follow: Off"});
 $("movie").addEventListener("click",()=>{movie=!movie;camera.fov=movie?34:46;camera.updateProjectionMatrix();camera.position.set(movie?84:108,movie?66:78,movie?180:150);camera.lookAt(0,0,0);$("cameraLabel").textContent=movie?"🎬 Cinematic Camera":"🎥 Camera 1"});
 $("zoomIn").addEventListener("click",()=>zoom(.86));$("zoomOut").addEventListener("click",()=>zoom(1.16));$("record").addEventListener("click",startRecording);$("stopRecord").addEventListener("click",stopRecording);
 try{init()}catch(e){console.error(e);$("loading").textContent="3D engine failed: "+e.message;$("status").textContent="Engine error"}
