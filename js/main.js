@@ -128,11 +128,671 @@ function tree(p,x,z,s=1){
 
  return t;
 }
-function house(p,x,z,wall,roof){const h=group(p,x,0,z);box(h,0,1.05,0,3.8,2.1,3.5,wall);const r=mesh(h,new THREE.ConeGeometry(2.85,1.75,4),roof,0,2.95,0);r.rotation.y=Math.PI/4;box(h,0,.65,1.79,.8,1.3,.08,"#67402a");for(const sx of [-1.15,1.15]){box(h,sx,1.35,1.79,.65,.62,.09,"#a9d8e9");box(h,sx,1.35,1.84,.08,.7,.05,"#6d4932");box(h,sx,1.35,1.84,.7,.08,.05,"#6d4932")}box(h,0,.08,2.05,1.5,.12,.65,"#b78c61");return h}
+function house(p,x,z,wall,roof){
+ const h=group(p,x,0,z);
+ const style=Math.abs(Math.floor(x*7+z*11))%4;
+ const trim=["#f2d49a","#e7b66e","#f0d7b0","#d8b58a"][style];
+ const wood=["#68402b","#75452d","#593b2b","#805035"][style];
+ const roofEdge=["#b97843","#8c4d32","#a65c3d","#76503a"][style];
+
+ // Traditional village house with a raised stone foundation.
+ box(h,0,1.05,0,3.8,2.1,3.5,wall);
+ box(h,0,.13,0,3.98,.26,3.68,"#927653");
+ box(h,0,2.12,0,4.12,.13,3.82,roofEdge);
+
+ // Timber corner supports and decorative wall bands.
+ for(const sx of [-1,1]){
+  box(h,sx*1.82,1.08,1.79,.12,1.95,.12,wood);
+  box(h,sx*1.82,1.08,-1.79,.12,1.95,.12,wood);
+ }
+ box(h,0,.34,1.79,3.65,.10,.08,trim);
+ box(h,0,1.92,1.79,3.65,.10,.08,trim);
+
+ // Large sloping roof with ridge decoration.
+ const r=mesh(h,new THREE.ConeGeometry(
+  style===2?3.0:2.85,style===0?1.85:1.75,4
+ ),roof,0,2.98,0);
+ r.rotation.y=Math.PI/4;
+ box(h,0,3.82,0,2.35,.13,.20,roofEdge);
+ for(const sx of [-1,1]){
+  sphere(h,sx*1.18,3.83,0,.12,trim);
+ }
+
+ // Different roof-edge details for each house.
+ if(style===0){
+  for(let i=0;i<7;i++){
+   box(h,-1.55+i*.52,2.23,1.82,.38,.07,.12,"#c99a52");
+  }
+  box(h,0,2.27,1.9,3.9,.12,.16,"#d3a65f");
+ }else if(style===1){
+  for(let i=0;i<5;i++){
+   box(h,-1.55+i*.78,2.25,1.83,.55,.08,.12,"#d28b55");
+  }
+ }else if(style===2){
+  box(h,0,2.30,1.91,4.05,.16,.18,"#b96b43");
+  box(h,0,2.30,-1.91,4.05,.16,.18,"#b96b43");
+ }else{
+  box(h,0,2.28,1.91,3.9,.12,.16,"#876044");
+  for(const sx of [-1,1]){
+   box(h,sx*1.55,2.34,1.9,.10,.20,.12,trim);
+  }
+ }
+
+ // Detailed wooden entrance door.
+ box(h,0,.76,1.805,1.02,1.48,.13,"#d2a36b");
+ box(h,0,.76,1.89,.78,1.30,.10,wood);
+ box(h,0,.76,1.95,.57,1.08,.035,"#96603b");
+ for(const yy of [.38,.72,1.06]){
+  box(h,0,yy,1.975,.52,.035,.025,"#c18a55");
+ }
+ sphere(h,.23,.73,2.0,.055,"#e8bd55");
+
+ // Framed windows with colourful glass and wooden shutters.
+ for(const sx of [-1.15,1.15]){
+  box(h,sx,1.35,1.805,.78,.78,.13,wood);
+  box(h,sx,1.35,1.89,.60,.60,.07,
+      style===3?"#b8d9df":"#9ed4df");
+  box(h,sx,1.35,1.94,.07,.68,.05,trim);
+  box(h,sx,1.35,1.94,.68,.07,.05,trim);
+  for(const side of [-1,1]){
+   box(h,sx+side*.43,1.35,1.87,.12,.78,.12,
+       side===-1?"#98613d":"#805035");
+  }
+ }
+
+ // Small front veranda with wooden pillars.
+ box(h,0,.16,2.35,3.45,.20,1.15,"#b9956a");
+ box(h,0,2.16,2.45,3.65,.16,1.25,roofEdge);
+ for(const sx of [-1.48,1.48]){
+  box(h,sx,1.12,2.76,.13,1.95,.13,wood);
+  box(h,sx,2.12,2.76,.24,.12,.24,trim);
+  box(h,sx,.18,2.76,.32,.12,.32,"#927653");
+ }
+
+ // Front steps and doorstep.
+ box(h,0,.10,2.98,1.65,.18,.55,"#c4a27a");
+ box(h,0,.035,3.30,1.95,.07,.42,"#d6bd91");
+
+ // Earthen flower pots.
+ for(const sx of [-1.75,1.75]){
+  cyl(h,sx,.19,2.20,.19,.25,.34,"#a85f3e");
+  sphere(h,sx,.39,2.20,.20,
+         sx<0?"#4b9b45":"#68aa48");
+  sphere(h,sx-.10,.48,2.20,.09,"#f5c65b");
+ }
+
+
+ // Traditional decorative toran above the entrance.
+ box(h,0,1.76,2.00,1.18,.075,.07,"#d6a34e");
+ for(let i=0;i<7;i++){
+  const tx=-.53+i*.177;
+  sphere(h,tx,1.68,2.04,.065,
+   i%2===0?"#4d963f":"#d5a34e");
+ }
+ for(const sx of [-.48,.48]){
+  sphere(h,sx,1.57,2.05,.075,"#d94e43");
+ }
+
+ // Colourful traditional wall-art panels beside the windows.
+ for(const sx of [-1.68,1.68]){
+  box(h,sx,1.12,1.88,.30,.48,.055,trim);
+  sphere(h,sx,1.15,1.93,.105,
+   style===0?"#b94f3c":style===1?"#3e8750":"#bd6545");
+  sphere(h,sx,1.15,1.99,.045,"#f5d58b");
+  for(const side of [-1,1]){
+   sphere(h,sx+side*.09,1.15,1.96,.045,"#f4d28a");
+  }
+ }
+
+ // Small flower ledges below the front windows.
+ for(const sx of [-1.15,1.15]){
+  box(h,sx,.91,2.00,.78,.10,.28,wood);
+  for(let i=0;i<3;i++){
+   const fx=sx-.22+i*.22;
+   sphere(h,fx,1.03,2.08,.09,
+    i===1?"#e7a6c7":"#70a94d");
+   sphere(h,fx,1.10,2.08,.045,
+    i===1?"#f4d36b":"#f0a4a0");
+  }
+ }
+
+ // Painted traditional border patterns on the front wall.
+ for(let i=0;i<9;i++){
+  const px=-1.52+i*.38;
+  sphere(h,px,1.99,1.86,.045,
+   i%2===0?"#e9c77e":"#a84f3c");
+ }
+
+ // Decorative rangoli at the front doorstep.
+ const rangoli=group(h,0,.055,3.66);
+ const base=mesh(rangoli,new THREE.CylinderGeometry(
+  .62,.62,.025,32),"#d7c5a0",0,0,0);
+ base.castShadow=false;
+ sphere(rangoli,0,.035,0,.20,"#d45b45");
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4;
+  const petal=sphere(rangoli,
+   Math.cos(a)*.34,.045,Math.sin(a)*.34,.13,
+   i%2===0?"#e7b64e":"#4c9860");
+  petal.scale.set(1,.22,.62);
+ }
+ for(let i=0;i<12;i++){
+  const a=i*Math.PI/6;
+  sphere(rangoli,Math.cos(a)*.52,.035,
+   Math.sin(a)*.52,.035,"#f6e7c2");
+ }
+
+ // Small traditional hanging lamps under the veranda roof.
+ for(const sx of [-1.12,1.12]){
+  cyl(h,sx,1.88,2.72,.055,.075,.16,"#b77a36");
+  sphere(h,sx,1.76,2.72,.075,"#f1c45e");
+  box(h,sx,2.02,2.72,.025,.18,.025,wood);
+ }
+
+ // Traditional attic vent and wall ornament.
+ box(h,0,2.02,1.82,.42,.25,.07,wood);
+ box(h,0,2.02,1.87,.25,.10,.035,trim);
+
+ return h;
+}
+
+function createVillageNature(root){
+ const rand=(a,b)=>a+Math.random()*(b-a);
+ const pick=a=>a[Math.floor(Math.random()*a.length)];
+ const plants=[];
+ const actors=[];
+ const butterflies=[];
+ const green=["#55a843","#70bd48","#398e3b","#8acb52"];
+ const flowerColors=["#ff79ad","#ffd45c","#b994ff","#ff8b67","#ffffff"];
+
+ // Low-poly grass tufts.
+ for(let i=0;i<240;i++){
+  const spot=randomVillageNatureSpot(true);
+  let x=spot.x,z=spot.z;
+  const tuft=group(root,x,.015,z);
+  for(let j=0;j<3;j++){
+   const blade=mesh(tuft,new THREE.ConeGeometry(.055,rand(.24,.40),5),
+    pick(green),rand(-.12,.12),rand(.10,.17),rand(-.12,.12));
+   blade.rotation.z=rand(-.28,.28);
+   blade.castShadow=false;
+   blade.receiveShadow=false;
+  }
+  plants.push({root:tuft,phase:rand(0,6),amount:rand(.025,.075)});
+ }
+
+ // Colorful flowers with stems, petals and golden centres.
+ for(let i=0;i<70;i++){
+  const spot=randomVillageNatureSpot(true);
+  let x=spot.x,z=spot.z;
+  const flower=group(root,x,0,z);
+  const height=rand(.25,.43);
+  const stem=mesh(flower,new THREE.CylinderGeometry(.018,.025,height,6),
+   "#398b43",0,height/2,0);
+  stem.castShadow=false;
+  const head=group(flower,0,height,0);
+  const color=pick(flowerColors);
+  for(let j=0;j<5;j++){
+   const a=j*Math.PI*2/5;
+   const petal=mesh(head,new THREE.SphereGeometry(.075,10,8),
+    color,Math.cos(a)*.075,.015,Math.sin(a)*.075);
+   petal.scale.set(1,.65,1);
+   petal.castShadow=false;
+  }
+  const center=mesh(head,new THREE.SphereGeometry(.045,10,8),
+   "#ffdc55",0,.035,0);
+  center.castShadow=false;
+  plants.push({root:flower,phase:rand(0,6),amount:.045});
+ }
+
+ // Cute cartoon monkeys and dogs.
+ function makeAnimal(kind,x,z){
+  const animal=group(root,x,0,z);
+  const monkey=kind==="monkey";
+  const brown=monkey?"#985a36":pick(["#d69a58","#f0d6a6","#77716c"]);
+  const dark=monkey?"#70412e":"#694b35";
+  const legs=[];
+
+  const body=mesh(animal,new THREE.SphereGeometry(1,14,12),
+   brown,0,monkey?.48:.27,0);
+  body.scale.set(monkey?.22:.30,monkey?.30:.19,monkey?.19:.22);
+
+  const head=group(animal,0,monkey?.78:.48,monkey?.12:.13);
+  mesh(head,new THREE.SphereGeometry(1,16,12),
+   brown,0,0,0).scale.set(monkey?.21:.19,monkey?.20:.17,monkey?.18:.17);
+
+  const muzzle=mesh(head,new THREE.SphereGeometry(1,12,10),
+   monkey?"#d6a17b":"#f4e4ca",0,-.065,.145);
+  muzzle.scale.set(.12,.085,.075);
+
+  for(const side of [-1,1]){
+   const eye=mesh(head,new THREE.SphereGeometry(.035,10,8),
+    "#ffffff",side*.075,.045,.15);
+   const pupil=mesh(head,new THREE.SphereGeometry(.019,8,8),
+    "#20202a",side*.075,.045,.18);
+   if(monkey){
+    const ear=mesh(head,new THREE.SphereGeometry(.09,10,8),
+     brown,side*.20,.035,0);
+    ear.scale.set(1,1.1,.55);
+   }else{
+    const ear=mesh(head,new THREE.SphereGeometry(.09,10,8),
+     dark,side*.12,.15,0);
+    ear.scale.set(.65,1.5,.6);
+   }
+  }
+
+  for(let side of [-1,1]){
+   const leg=group(animal,side*(monkey?.12:.19),monkey?.30:.17,0);
+   legs.push(leg);
+   const foot=mesh(leg,new THREE.SphereGeometry(1,10,8),
+    dark,0,-.12,.035);
+   foot.scale.set(.075,.13,.10);
+   if(monkey){
+    const arm=mesh(animal,new THREE.CapsuleGeometry(.045,.22,4,8),
+     brown,side*.24,.48,.02);
+    arm.rotation.z=side*.55;
+   }
+  }
+
+  const tail=group(animal,0,monkey?.43:.30,-.17);
+  const tailMesh=mesh(tail,new THREE.TorusGeometry(
+   monkey?.17:.13,.035,6,12,Math.PI*1.65),dark,0,0,-.10);
+  tailMesh.rotation.x=Math.PI/2;
+  tail.rotation.x=monkey?.3:-.25;
+
+  const nose=mesh(head,new THREE.SphereGeometry(.035,8,8),
+   "#40302c",0,-.015,.21);
+
+  animal.position.set(x,0,z);
+  actors.push({
+   root:animal,kind,legs,tail,phase:rand(0,6),
+   speed:monkey?1.8:1.5,
+   target:new THREE.Vector3(x,0,z),
+   timer:rand(1,4),pause:0
+  });
+ }
+
+ for(const kind of ["monkey","monkey","dog","dog"]){
+  const spot=randomVillageNatureSpot(false);
+  makeAnimal(kind,spot.x,spot.z);
+ }
+
+ // Butterflies with individually animated wings.
+ const wingColors=["#ff79b7","#72c7ff","#ffd65e","#b99aff","#ff986e"];
+ for(let i=0;i<6;i++){
+  const spot=randomVillageNatureSpot(false);
+  const butterfly=group(root,spot.x,rand(1.1,2.1),spot.z);
+  const color=pick(wingColors);
+  const body=mesh(butterfly,new THREE.CapsuleGeometry(.018,.12,3,6),
+   "#493b48",0,0,0);
+  const wings=[];
+  for(const side of [-1,1]){
+   const pivot=group(butterfly,side*.025,.025,0);
+   const wing=mesh(pivot,new THREE.SphereGeometry(1,10,8),
+    color,side*.085,0,0);
+   wing.scale.set(.105,.025,.13);
+   wings.push({pivot,side});
+  }
+  const next=randomVillageNatureSpot(false);
+  const target=new THREE.Vector3(next.x,rand(1.1,2.2),next.z);
+  butterflies.push({
+   root:butterfly,wings,target,
+   timer:rand(1,4),phase:rand(0,6),
+   speed:rand(.7,1.2)
+  });
+ }
+
+
+ // Fifteen colourful village birds with individual designs.
+ const birds=[];
+ const birdColours=[
+  ["#ff5c68","#ffd45c"],["#38bdf8","#ffffff"],
+  ["#a78bfa","#f9a8d4"],["#34d399","#fef08a"],
+  ["#fb923c","#fff7ed"],["#f472b6","#c4b5fd"],
+  ["#facc15","#2563eb"],["#60a5fa","#fda4af"],
+  ["#c084fc","#fde68a"],["#4ade80","#fb7185"],
+  ["#f87171","#93c5fd"],["#eab308","#a7f3d0"],
+  ["#818cf8","#fbcfe8"],["#2dd4bf","#fed7aa"],
+  ["#f9a8d4","#86efac"]
+ ];
+
+ // Existing village tree positions, used only as bird landing points.
+ const treePerches=[];
+ for(let i=0;i<12;i++){
+  const hx=(i%4-1.5)*19;
+  const hz=(Math.floor(i/4)-1)*27;
+  treePerches.push(
+   {x:hx+4.5,y:5.7,z:hz-3},
+   {x:hx-5,y:5.5,z:hz+5}
+  );
+ }
+
+ for(let i=0;i<15;i++){
+  const colours=birdColours[i];
+  const spot=randomVillageNatureSpot(false);
+  const bird=group(root,spot.x,rand(4,9),spot.z);
+
+  const body=mesh(bird,new THREE.SphereGeometry(.22,14,12),
+   colours[0],0,0,0);
+  body.scale.set(.85,.85,1.25);
+
+  const head=mesh(bird,new THREE.SphereGeometry(.145,14,12),
+   colours[0],0,.13,.22);
+
+  const eyeMat="#20202a";
+  for(const side of [-1,1]){
+   mesh(bird,new THREE.SphereGeometry(.025,8,8),
+    "#ffffff",side*.075,.17,.32);
+   mesh(bird,new THREE.SphereGeometry(.013,8,8),
+    eyeMat,side*.083,.17,.34);
+  }
+
+  const beak=mesh(bird,new THREE.ConeGeometry(.075,.19,5),
+   "#ffb52e",0,.105,.43);
+  beak.rotation.x=Math.PI/2;
+
+  const wings=[];
+  for(const side of [-1,1]){
+   const pivot=group(bird,side*.14,.055,-.015);
+   const wing=mesh(pivot,new THREE.SphereGeometry(1,12,10),
+    colours[1],side*.16,0,0);
+   wing.scale.set(.23,.045,.32);
+   wings.push({pivot,side});
+  }
+
+  for(let j=0;j<3;j++){
+   const feather=mesh(bird,new THREE.ConeGeometry(.055,.28,5),
+    colours[1],(j-1)*.09,-.015,-.27-j*.045);
+   feather.rotation.x=-Math.PI/2;
+   feather.rotation.z=(j-1)*.25;
+  }
+
+  const legs=[];
+  for(const side of [-1,1]){
+   const leg=mesh(bird,new THREE.CylinderGeometry(.012,.016,.13,6),
+    "#a85c32",side*.07,-.19,.02);
+   legs.push(leg);
+  }
+
+  const next=randomVillageNatureSpot(false);
+  birds.push({
+   root:bird,wings,legs,
+   phase:rand(0,6),
+   target:new THREE.Vector3(next.x,rand(4,10),next.z),
+   speed:rand(7,10),
+   state:"fly",
+   landType:"tree",
+   timer:0,
+   colourIndex:i
+  });
+ }
+ root.userData.natureBirds=birds;
+
+ root.userData.naturePlants=plants;
+ root.userData.natureActors=actors;
+ root.userData.natureButterflies=butterflies;
+}
+
+function updateVillageNature(dt,now){
+ if(world!=="village"||!scene?.userData?.worlds?.village)return;
+ const root=scene.userData.worlds.village;
+ const data=root.userData;
+ if(!data.natureActors)return;
+
+ const t=now*.001;
+ data.naturePlants.forEach(p=>{
+  p.root.rotation.z=Math.sin(t*1.7+p.phase)*p.amount;
+ });
+
+ data.natureActors.forEach(a=>{
+  a.phase+=dt;
+
+  const dx=a.target.x-a.root.position.x;
+  const dz=a.target.z-a.root.position.z;
+  const distance=Math.hypot(dx,dz);
+
+  // Choose a fresh destination only after reaching the previous one.
+  if(distance<1.1){
+   const next=randomVillageNatureSpot(false);
+   a.target.set(next.x,0,next.z);
+   a.pause=randNature(.15,.55);
+  }
+
+  if(a.pause>0){
+   a.pause=Math.max(0,a.pause-dt);
+   a.legs.forEach((leg,j)=>{
+    leg.rotation.x=Math.sin(a.phase*3+j)*.035;
+   });
+   a.root.position.y=Math.sin(a.phase*3)*.012;
+   a.tail.rotation.x=Math.sin(a.phase*3)*.16;
+   return;
+  }
+
+  const ndx=a.target.x-a.root.position.x;
+  const ndz=a.target.z-a.root.position.z;
+  const len=Math.hypot(ndx,ndz);
+
+  if(len>.01){
+   const speed=a.kind==="monkey"?5.2:4.4;
+   const step=Math.min(len,speed*dt);
+   a.root.position.x+=ndx/len*step;
+   a.root.position.z+=ndz/len*step;
+   a.root.rotation.y=Math.atan2(ndx,ndz);
+  }
+
+  // Stronger walking gait and natural body bounce.
+  const gait=Math.sin(a.phase*(a.kind==="monkey"?13:11));
+  a.legs.forEach((leg,j)=>{
+   leg.rotation.x=gait*(j===0?1:-1)*.85;
+  });
+  a.root.position.y=Math.abs(gait)*.075;
+  a.tail.rotation.x=(a.kind==="monkey"?.3:.22)*Math.sin(a.phase*6);
+  a.tail.rotation.z=Math.sin(a.phase*4)*.12;
+ });
+
+ data.natureButterflies.forEach(b=>{
+  b.phase+=dt;
+  b.timer-=dt;
+  if(b.timer<=0){
+   const next=randomVillageNatureSpot(false);
+   b.target.set(next.x,randNature(1.1,2.3),next.z);
+   b.timer=randNature(2,5);
+  }
+  const d=b.target.clone().sub(b.root.position);
+  const len=d.length();
+  if(len>.05)b.root.position.add(d.normalize().multiplyScalar(
+   Math.min(len,b.speed*dt)
+  ));
+  b.root.position.y+=Math.sin(b.phase*3)*dt*.13;
+  b.root.rotation.y=Math.atan2(
+   b.target.x-b.root.position.x,
+   b.target.z-b.root.position.z
+  );
+  b.wings.forEach(w=>{
+   w.pivot.rotation.z=w.side*Math.sin(b.phase*19)*.85;
+  });
+ });
+
+ // Birds fly across the village, perch on trees and visit the ground.
+ (data.natureBirds||[]).forEach(b=>{
+  b.phase+=dt;
+
+  if(b.state==="tree"||b.state==="ground"){
+   b.timer-=dt;
+   b.root.position.y+=(Math.sin(b.phase*3)*.025);
+   b.wings.forEach(w=>w.pivot.rotation.z=
+    w.side*Math.sin(b.phase*2)*.045);
+
+   if(b.timer<=0){
+    b.state="fly";
+    const spot=randomVillageNatureSpot(false);
+    b.target.set(spot.x,randNature(4,10),spot.z);
+   }
+   return;
+  }
+
+  const dx=b.target.x-b.root.position.x;
+  const dy=b.target.y-b.root.position.y;
+  const dz=b.target.z-b.root.position.z;
+  const distance=Math.hypot(dx,dy,dz);
+
+  if(distance<.45){
+   if(b.landType==="tree"){
+    const perch=treePerches[Math.floor(Math.random()*treePerches.length)];
+    b.root.position.set(
+     perch.x+randNature(-.35,.35),
+     perch.y+randNature(-.15,.2),
+     perch.z+randNature(-.35,.35)
+    );
+    b.state="tree";
+   }else{
+    b.root.position.set(
+     b.target.x,.24,b.target.z
+    );
+    b.state="ground";
+   }
+   b.timer=randNature(2,6);
+   b.wings.forEach(w=>w.pivot.rotation.z=0);
+   return;
+  }
+
+  if(distance>.01){
+   const step=Math.min(distance,b.speed*dt);
+   b.root.position.x+=dx/distance*step;
+   b.root.position.y+=dy/distance*step;
+   b.root.position.z+=dz/distance*step;
+   b.root.rotation.y=Math.atan2(dx,dz);
+  }
+
+  const flap=Math.sin(b.phase*17);
+  b.wings.forEach(w=>{
+   w.pivot.rotation.z=w.side*flap*.95;
+  });
+  b.root.position.y+=Math.sin(b.phase*5)*dt*.12;
+
+  if(distance<1.5){
+   b.landType=Math.random()<.68?"tree":"ground";
+   if(b.landType==="tree"){
+    const perch=treePerches[Math.floor(Math.random()*treePerches.length)];
+    b.target.set(perch.x,perch.y,perch.z);
+   }else{
+    const spot=randomVillageNatureSpot(false);
+    b.target.set(spot.x,.24,spot.z);
+   }
+  }
+ });
+}
+
+function randNature(a,b){return a+Math.random()*(b-a)}
+
+function randomVillageNatureSpot(avoidRoad=false){
+ const houseX=[-28.5,-9.5,9.5,28.5];
+ const houseZ=[-27,0,27];
+
+ for(let attempt=0;attempt<250;attempt++){
+  const x=randNature(-56,56);
+  const z=randNature(-56,56);
+
+  // Keep grass and flowers off the central village road.
+  if(avoidRoad&&Math.abs(x)<6.5)continue;
+
+  // Keep new plants and animals away from house footprints.
+  let nearHouse=false;
+  for(const hx of houseX){
+   for(const hz of houseZ){
+    if(Math.abs(x-hx)<5.2&&Math.abs(z-hz)<5.5){
+     nearHouse=true;
+     break;
+    }
+   }
+   if(nearHouse)break;
+  }
+
+  if(!nearHouse)return {x,z};
+ }
+
+ return {
+  x:avoidRoad?(Math.random()<.5?-1:1)*randNature(7,55):randNature(-55,55),
+  z:randNature(-55,55)
+ };
+}
+
+
+function createVillageStoryPlaces(root){
+ // Four independent traditional village landmarks.
+ function building(x,z,wall,roof){
+  const g=group(root,x,0,z);
+  box(g,0,.18,0,8,.36,7,"#9c8565");
+  box(g,0,2.35,0,6,4.2,5.4,wall);
+  box(g,0,4.48,0,6.2,.16,5.6,"#b98753");
+  const r=mesh(g,new THREE.ConeGeometry(4.7,2.5,4),
+   roof,0,5.65,0);
+  r.rotation.y=Math.PI/4;
+  box(g,0,.12,2.78,1.35,2.25,.16,"#68452f");
+  box(g,0,1.35,2.89,1.05,.12,.08,"#d4ad70");
+  for(const sx of [-1.9,1.9]){
+   box(g,sx,2.8,2.78,.95,1.05,.14,"#765039");
+   box(g,sx,2.8,2.88,.68,.78,.07,"#9bcbd0");
+  }
+  return g;
+ }
+
+ // 1. Old village temple.
+ const temple=building(-46,-16,"#d9bd91","#a85d3c");
+ for(const sx of [-2.4,2.4]){
+  cyl(temple,sx,1.55,3.15,.13,.16,2.7,"#b88752");
+ }
+ const spire=mesh(temple,new THREE.ConeGeometry(1.15,2.7,8),
+  "#c47b43",0,7.55,0);
+ cyl(temple,0,9.05,0,.07,.07,.65,"#a94d35");
+ sphere(temple,0,9.42,0,.14,"#e6b64f");
+ box(temple,0,5.0,2.9,1.8,.18,.12,"#d9a84c");
+
+ // 2. Traditional village school.
+ const school=building(46,-16,"#e5d1a6","#9b6542");
+ box(school,0,4.65,2.82,2.6,.72,.12,"#80543a");
+ box(school,0,4.65,2.90,2.25,.48,.06,"#e8d09b");
+ box(school,-1.5,5.25,0,.12,.9,.12,"#765039");
+ box(school,1.5,5.25,0,.12,.9,.12,"#765039");
+ box(school,0,5.72,0,3.2,.12,.12,"#765039");
+ cyl(school,0,6.15,0,.12,.12,.8,"#9a7044");
+
+ // 3. Small rural medical clinic.
+ const clinic=building(-46,16,"#e7dfc8","#9c6248");
+ box(clinic,0,4.65,2.84,2.1,.85,.12,"#f5f0df");
+ box(clinic,0,4.65,2.92,1.8,.55,.06,"#d7e9dc");
+ box(clinic,0,4.68,2.98,.22,.42,.06,"#c64d42");
+ box(clinic,0,4.68,3.02,.52,.16,.06,"#c64d42");
+
+ // 4. Village panchayat with a front veranda.
+ const panchayat=building(46,16,"#d7bd96","#89543b");
+ for(const sx of [-2.5,2.5]){
+  box(panchayat,sx,2.1,3.35,.2,3.8,.2,"#765039");
+  box(panchayat,sx,4.0,3.35,.38,.18,.38,"#c79a5d");
+ }
+ box(panchayat,0,4.8,3.0,2.7,.7,.12,"#765039");
+ box(panchayat,0,4.8,3.08,2.35,.46,.06,"#e2c58e");
+}
+
 function buildWorld(kind){const root=group(scene);root.name="world-"+kind;box(root,0,-.25,0,120,.4,120,kind==="beach"?"#e4c98c":"#83b965");
 if(kind==="village"){box(root,0,-.015,0,7,.05,120,"#b7a17e");box(root,0,.02,0,2.6,.05,120,"#d9c7a2");for(let i=0;i<12;i++){let x=(i%4-1.5)*19,z=(Math.floor(i/4)-1)*27;house(root,x,z,["#d7ad7c","#e4c99b","#c99a70"][i%3],["#874e39","#a65c3d","#6e5142"][i%3]);tree(root,x+4.5,z-3,1.55);tree(root,x-5,z+5,1.4);box(root,x+2,1.5,z+8,.18,3,.18,"#72523a");box(root,x+4,1.5,z+8,.18,3,.18,"#72523a");for(let j=0;j<5;j++)box(root,x+3,0.35+j*.55,z+8,.18,.1,2,"#a77a4d")}
 for(let i=0;i<14;i++){let x=-50+i*7;for(let j=0;j<3;j++)box(root,x,.12,-45+j*2,5,.12,1.2,j%2?"#6d9a4d":"#a0bd5e")}
 for(let i=0;i<8;i++){let x=-48+i*14;box(root,x,.3,42,5,.6,5,"#a6a6a0");box(root,x,.65,42,5,.12,5,"#d5d1c5")}
+createVillageNature(root);
+createVillageStoryPlaces(root);
+
+// New wooden benches in the empty outer village areas.
+// Existing scene objects and positions remain unchanged.
+for(const bx of [-45,45]){
+ const wood="#98633e";
+ box(root,bx,.78,0,2.8,.18,.85,wood);
+ box(root,bx,.48,-.30,2.8,.16,.16,wood);
+ for(const lx of [-1.05,1.05]){
+  for(const lz of [-.27,.27]){
+   box(root,bx+lx,.38,lz,.16,.76,.16,"#68432e");
+  }
+ }
+ box(root,bx,1.38,-.36,2.8,1.05,.16,wood);
+}
 }
 if(kind==="city"){box(root,0,.01,0,10,.08,120,"#555b63");for(let i=0;i<24;i++){let x=(i%6-2.5)*16,z=(Math.floor(i/6)-1.5)*28,h=7+(i%4)*3;box(root,x,h/2,z,7,h,7,["#b6c5d9","#d69c72","#9da9b6"][i%3]);for(let yy=2;yy<h;yy+=2)for(let xx of [-2,0,2])box(root,x+xx,yy,z+3.56,1,.9,.08,"#9fd7e8")}for(let i=0;i<8;i++)tree(root,-48+i*13,48,1.25)}
 if(kind==="beach"){box(root,0,-.02,-38,120,.08,35,"#45a6c8");for(let i=0;i<9;i++){tree(root,-48+i*12,10+(i%2)*10,1.4);box(root,-42+i*11,.1,30,4,.15,2,"#d9b77e")}for(let i=0;i<8;i++){const palm=group(root,-48+i*13,0, -5+i%3*6);cyl(palm,0,2,0,.12,.2,4,"#88603e");const leaf=mesh(palm,new THREE.ConeGeometry(.22,3,5),"#36824c",0,4,0);leaf.rotation.z=Math.PI/2}}
@@ -3291,7 +3951,7 @@ if(h.action==="idle"){
  h.body.position.y+=Math.sin(t*1.8+i)*.012;
  h.body.rotation.z+=Math.sin(t*1.2+i)*.008;
 }
-if(h.talkUntil>now)h.mouth.scale.y=.035});if(follow&&selected>=0&&heroes[selected]?.onMap){const p=heroes[selected].root.position,k=1-Math.exp(-3*dt);const desired=p.clone().add(followOffset.clone().multiplyScalar(farFollow?1.8:1));camera.position.lerp(desired,k);camera.lookAt(p.x,p.y+4,p.z)}renderer.render(scene,camera)}
+if(h.talkUntil>now)h.mouth.scale.y=.035});updateVillageNature(dt,now);if(follow&&selected>=0&&heroes[selected]?.onMap){const p=heroes[selected].root.position,k=1-Math.exp(-3*dt);const desired=p.clone().add(followOffset.clone().multiplyScalar(farFollow?1.8:1));camera.position.lerp(desired,k);camera.lookAt(p.x,p.y+4,p.z)}renderer.render(scene,camera)}
 function applySunTime(value){
  const level=THREE.MathUtils.clamp(value,0,100)/100;
  const sun=scene.userData.sunLight,hemi=scene.userData.hemiLight;
