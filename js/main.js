@@ -25,7 +25,7 @@ for(let i=0;i<8;i++){let x=-48+i*14;box(root,x,.3,42,5,.6,5,"#a6a6a0");box(root,
 }
 if(kind==="city"){box(root,0,.01,0,10,.08,120,"#555b63");for(let i=0;i<24;i++){let x=(i%6-2.5)*16,z=(Math.floor(i/6)-1.5)*28,h=7+(i%4)*3;box(root,x,h/2,z,7,h,7,["#b6c5d9","#d69c72","#9da9b6"][i%3]);for(let yy=2;yy<h;yy+=2)for(let xx of [-2,0,2])box(root,x+xx,yy,z+3.56,1,.9,.08,"#9fd7e8")}for(let i=0;i<8;i++)tree(root,-48+i*13,48,.7)}
 if(kind==="beach"){box(root,0,-.02,-38,120,.08,35,"#45a6c8");for(let i=0;i<9;i++){tree(root,-48+i*12,10+(i%2)*10,.85);box(root,-42+i*11,.1,30,4,.15,2,"#d9b77e")}for(let i=0;i<8;i++){const palm=group(root,-48+i*13,0, -5+i%3*6);cyl(palm,0,2,0,.12,.2,4,"#88603e");const leaf=mesh(palm,new THREE.ConeGeometry(.22,3,5),"#36824c",0,4,0);leaf.rotation.z=Math.PI/2}}
-return root}
+root.scale.setScalar(6);return root}
 function makeHero(x,shirt,skin,hair,style="boy"){
  const root=group(scene,x,0,0),body=group(root,0,1.1,0);
  const girl=style==="girl";
@@ -36,6 +36,7 @@ function makeHero(x,shirt,skin,hair,style="boy"){
   o.position.set(x,y,z);
   o.castShadow=true;
   o.receiveShadow=true;
+  o.frustumCulled=false;
   if(tag)o.userData.part=tag;
   p.add(o);
   return o;
@@ -88,7 +89,7 @@ function makeHero(x,shirt,skin,hair,style="boy"){
  }
 
  // Large sparkling eyes
- const eyes=[],brows=[];
+ const eyes=[],brows=[],pupils=[],glints=[],lids=[];
 
  for(const side of [-1,1]){
   ball(body,side*.225,.99,.421,.158,.192,.070,white);
@@ -99,11 +100,19 @@ function makeHero(x,shirt,skin,hair,style="boy"){
    girl?"#6b91d8":"#5797c8"
   );
 
-  ball(body,side*.225,.965,.512,.060,.091,.025,"#17243c");
-  ball(body,side*.19,.915,.534,.026,.035,.012,"#ffffff");
-  ball(body,side*.255,1.025,.532,.014,.018,.009,"#ffffff");
+  const pupil=ball(body,side*.225,.965,.512,.060,.091,.025,"#17243c");
+  const glint1=ball(body,side*.19,.915,.534,.026,.035,.012,"#ffffff");
+  const glint2=ball(body,side*.255,1.025,.532,.014,.018,.009,"#ffffff");
 
   eyes.push(iris);
+  iris.userData.baseScaleY=iris.scale.y;
+  pupils.push(pupil);
+  glints.push([glint1,glint2]);
+
+  // Animated eyelid, normally hidden.
+  const lid=ball(body,side*.225,.99,.555,.158,.192,.045,skin,"skin");
+  lid.scale.y=.001;
+  lids.push(lid);
 
   const brow=part(
    body,new THREE.CapsuleGeometry(.025,.13,4,10),
@@ -155,8 +164,9 @@ function makeHero(x,shirt,skin,hair,style="boy"){
 
   const elbow=group(shoulder,0,-.34,0);
   elbows.push(elbow);
-  ball(elbow,0,0,0,.083,.083,.083,skin,"skin");
-  capsule(elbow,0,-.13,0,.075,.15,skin,"skin");
+  // Shirt sleeve continues over the elbow and follows forearm movement.
+  ball(elbow,0,0,0,.087,.087,.087,shirt,"shirt");
+  capsule(elbow,0,-.13,0,.078,.15,shirt,"shirt");
 
   const wrist=group(elbow,0,-.27,0);
   wrists.push(wrist);
@@ -169,6 +179,27 @@ function makeHero(x,shirt,skin,hair,style="boy"){
   const thumb=ball(wrist,side*.09,-.075,.075,.035,.07,.035,skin,"skin");
   thumb.rotation.z=-side*.45;
  }
+
+ // Hand-held 3D action props.
+ const actionProps = {};
+ const apple = group(wrists[1],0,.02,.18);
+ mesh(apple,new THREE.SphereGeometry(.095,16,12),"#e7473f",0,0,0);
+ mesh(apple,new THREE.CylinderGeometry(.009,.012,.055,8),"#70452a",0,.105,0);
+ const leaf = mesh(apple,new THREE.SphereGeometry(.025,10,8),"#4caa55",.035,.115,0);
+ leaf.scale.set(1.5,.45,.7);
+ actionProps.apple = apple;
+
+ const cup = group(wrists[1],0,.02,.18);
+ mesh(cup,new THREE.CylinderGeometry(.065,.052,.16,16),"#e8f2ff",0,0,0);
+ mesh(cup,new THREE.TorusGeometry(.052,.012,8,16),"#8ac9ee",0,.075,0);
+ actionProps.cup = cup;
+
+ const book = group(wrists[1],0,.02,.18);
+ mesh(book,new THREE.BoxGeometry(.19,.23,.045),"#b94b62",0,0,0);
+ mesh(book,new THREE.BoxGeometry(.008,.19,.047),"#f5dfad",-.07,0,.002);
+ actionProps.book = book;
+
+ Object.values(actionProps).forEach(o=>o.visible=false);
 
  // Legs and shoes
  const legs=[],knees=[],ankles=[];
@@ -211,8 +242,8 @@ function makeHero(x,shirt,skin,hair,style="boy"){
  shadow.rotation.x=-Math.PI/2;
 
  return {
-  root,body,torso,head,haircap,mouth,eyes,brows,
-  arms,elbows,wrists,legs,knees,ankles,
+  root,body,torso,head,haircap,mouth,eyes,brows,pupils,glints,lids,
+  arms,elbows,wrists,legs,knees,ankles,actionProps,
   action:"idle",t:0,emotion:"happy",
   talkUntil:0,base:{shirt,skin,hair},style
  };
@@ -1808,7 +1839,7 @@ function finishFirstTenCharacter(h,name){
 }
 
 function resize(){if(!renderer||recording)return;const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
-function init(){scene=new THREE.Scene();scene.background=new THREE.Color("#94c9ee");scene.fog=new THREE.Fog("#94c9ee",95,190);camera=new THREE.PerspectiveCamera(46,16/9,.1,250);camera.position.set(18,13,25);renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;stage.appendChild(renderer.domElement);scene.add(new THREE.HemisphereLight("#eaf7ff","#68794c",2.0));const sun=new THREE.DirectionalLight("#fff0d5",2.6);sun.position.set(-22,32,16);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);
+function init(){scene=new THREE.Scene();scene.background=new THREE.Color("#94c9ee");scene.fog=new THREE.Fog("#94c9ee",450,1000);camera=new THREE.PerspectiveCamera(46,16/9,.1,1100);camera.position.set(108,78,150);renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;stage.appendChild(renderer.domElement);const hemiLight=new THREE.HemisphereLight("#eaf7ff","#68794c",2.0);scene.add(hemiLight);scene.userData.hemiLight=hemiLight;const sun=new THREE.DirectionalLight("#fff0d5",2.6);scene.userData.sunLight=sun;sun.position.set(-22,32,16);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-220;sun.shadow.camera.right=220;sun.shadow.camera.top=220;sun.shadow.camera.bottom=-220;scene.add(sun);applySunTime(Number($("sunTime").value));
 scene.userData.worlds={village:buildWorld("village"),city:buildWorld("city"),beach:buildWorld("beach")};scene.userData.worlds.city.visible=false;scene.userData.worlds.beach.visible=false;heroes=[
 makeHero(-3.0,"#ff9b62","#f3c5a4","#593b35","boy"),
 makeHero(-1.0,"#82b9f2","#e9b99a","#49352b","boy"),
@@ -1866,17 +1897,47 @@ extraCharacters.forEach((c,i)=>{
  heroes.push(h);
 });
 
-heroes.forEach(h=>{h.onMap=false;h.root.visible=false;});
+// Uniformly enlarge every character after all individual character presets.
+heroes.forEach(h=>{
+ h.root.scale.multiplyScalar(4);
+});
+
+heroes.forEach(h=>{
+ h.root.traverse(o=>{
+  if(o.isMesh)o.frustumCulled=false;
+ });
+ h.onMap=false;
+ h.root.visible=false;
+});
 heroes[0].onMap=true;
 heroes[0].root.visible=true;
 selected=0;
 renderMapCharacters();
 updateCharacterStore();
 setupJoystick();clock=new THREE.Clock();resize();new ResizeObserver(resize).observe(stage);gestures();$("loading").remove();$("status").textContent="● Studio ready";animate()}
-function gestures(){let down=false,moved=false,lastX=0,lastY=0,pinchStart=0;const ray=new THREE.Raycaster(),p=new THREE.Vector2();renderer.domElement.addEventListener("pointerdown",e=>{down=true;moved=false;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener("pointermove",e=>{if(!down)return;let dx=e.clientX-lastX,dy=e.clientY-lastY;if(Math.abs(dx)+Math.abs(dy)>3)moved=true;lastX=e.clientX;lastY=e.clientY;camera.position.applyAxisAngle(new THREE.Vector3(0,1,0),-dx*.008);camera.position.y=THREE.MathUtils.clamp(camera.position.y+dy*.035,3,42);camera.lookAt(0,0,0)});renderer.domElement.addEventListener("pointerup",e=>{down=false;if(moved)return;const r=renderer.domElement.getBoundingClientRect();p.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(p,camera);const hits=ray.intersectObjects(heroes.filter(h=>h.onMap).map(h=>h.root),true);if(hits.length){let o=hits[0].object;while(o&&!heroes.some(h=>h.root===o))o=o.parent;let n=heroes.findIndex(h=>h.root===o);if(n>=0)selectHero(n)}});renderer.domElement.addEventListener("wheel",e=>zoom(e.deltaY>0?1.09:.92),{passive:true});
+function gestures(){let down=false,moved=false,lastX=0,lastY=0,pinchStart=0;const ray=new THREE.Raycaster(),p=new THREE.Vector2();renderer.domElement.addEventListener("pointerdown",e=>{down=true;moved=false;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener("pointermove",e=>{if(!down)return;let dx=e.clientX-lastX,dy=e.clientY-lastY;if(Math.abs(dx)+Math.abs(dy)>3)moved=true;lastX=e.clientX;lastY=e.clientY;camera.position.applyAxisAngle(new THREE.Vector3(0,1,0),-dx*.008);camera.position.y=THREE.MathUtils.clamp(camera.position.y+dy*.035,3,145);camera.lookAt(0,0,0)});renderer.domElement.addEventListener("pointerup",e=>{down=false;if(moved)return;const r=renderer.domElement.getBoundingClientRect();p.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(p,camera);const hits=ray.intersectObjects(heroes.filter(h=>h.onMap).map(h=>h.root),true);if(hits.length){let o=hits[0].object;while(o&&!heroes.some(h=>h.root===o))o=o.parent;let n=heroes.findIndex(h=>h.root===o);if(n>=0)selectHero(n)}});renderer.domElement.addEventListener("wheel",e=>zoom(e.deltaY>0?1.09:.92),{passive:true});
 let lastDist=0;renderer.domElement.addEventListener("touchstart",e=>{if(e.touches.length===2){lastDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY)}},{passive:true});renderer.domElement.addEventListener("touchmove",e=>{if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(lastDist)zoom(d>lastDist?.97:1.03);lastDist=d}},{passive:true})}
-function zoom(f){camera.position.multiplyScalar(f);camera.position.clampLength(7,100);camera.lookAt(0,0,0)}
+function zoom(f){camera.position.multiplyScalar(f);camera.position.clampLength(7,260);camera.lookAt(0,0,0)}
 function msg(t){$("message").textContent=t}
+
+
+function getCharacterRole(name){
+ const roles={
+  "Aarav":"adventure hero","Mintu":"inventor",
+  "Meera":"forest fairy","Tara":"princess",
+  "Arjun":"warrior","Anaya":"nature explorer",
+  "Rohan":"musician","Kiara":"princess",
+  "Zayan":"ninja","Luma":"fairy",
+  "Dadaji":"grandfather","Mother":"mother",
+  "Father":"father","Chotu":"little boy",
+  "Nisha":"student","Dev":"hero",
+  "Dr Tara":"doctor","Veer":"police",
+  "King Rey":"king","Queen Mira":"queen",
+  "Robo":"robot","Kaito":"ninja",
+  "Aira":"fairy","Fufu":"fox","Arin":"explorer"
+ };
+ return roles[name]||"character";
+}
 
 function renderMapCharacters(){
  const box=$("mapCharacters");
@@ -1888,8 +1949,11 @@ function renderMapCharacters(){
  }
  box.innerHTML=active.map(h=>{
   const i=heroes.indexOf(h);
+  const name=h.name||"Hero "+(i+1);
+  const role=getCharacterRole(name);
+  const safeName=String(name).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   return `<div class="map-character-row">
-   <button class="map-hero ${i===selected?"active":""}" data-map-hero="${i}">${h.name||"Hero "+(i+1)}</button>
+   <button class="map-hero ${i===selected?"active":""}" data-map-hero="${i}">${safeName} <small style="font-size:9px;opacity:.65;font-weight:400">· ${role}</small></button>
    <button class="remove-map-hero" data-remove-hero="${i}" title="Remove from map">✕</button>
   </div>`;
  }).join("");
@@ -1918,7 +1982,11 @@ function updateCharacterStore(){
   const h=heroes[i];
   if(!h)return;
   const name=h.name||"Hero "+(i+1);
-  b.textContent=h.onMap?"✓ "+name+" (On Map)":"＋ "+name+" (Add)";
+  const role=getCharacterRole(name);
+  const safeName=String(name).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  b.innerHTML=(h.onMap?"✓ ":"＋ ")+safeName+
+   ` <small style="font-size:9px;opacity:.65;font-weight:400">· ${role}</small> `+
+   (h.onMap?"(On Map)":"(Add)");
   b.classList.toggle("on-map",!!h.onMap);
  });
 }
@@ -2307,7 +2375,7 @@ function importAnimeCharacter(file){
  });
 }
 function speak(text){if(selected<0||!heroes[selected]?.onMap)return;const h=heroes[selected];h.talkUntil=performance.now()+Math.max(1700,text.length*65);h.action="talk";msg(text);if(voice&&"speechSynthesis"in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang="hi-IN";speechSynthesis.speak(u)}}
-function emotion(e){if(selected<0||!heroes[selected]?.onMap){msg("Pehle Map se character select karo.");return;}const h=heroes[selected];h.emotion=e;h.mouth.material.color.set(e==="angry"?"#8d2525":e==="sad"?"#4776a8":"#6f302c");h.mouth.scale.y=e==="surprised"?.045:e==="happy"?.018:.012;h.eyes.forEach(o=>o.scale.y=e==="sad"?.7:1);msg(`Expression: ${e}`)}
+function emotion(e){if(selected<0||!heroes[selected]?.onMap){msg("Pehle Map se character select karo.");return;}const h=heroes[selected];h.emotion=e;h.mouth.material.color.set(e==="angry"?"#8d2525":e==="sad"?"#4776a8":"#6f302c");h.mouth.scale.y=e==="surprised"?.045:e==="happy"?.018:.012;h.eyes.forEach(o=>o.scale.y=(o.userData.baseScaleY||.132)*(e==="sad"?.7:1));msg(`Expression: ${e}`)}
 function move(d){
  if(selected<0||!heroes[selected]?.onMap){msg("Pehle Map se character select karo.");return;}const h=heroes[selected],s=2.4;h.action="walk";if(d==="forward")h.root.position.z-=s;if(d==="back")h.root.position.z+=s;if(d==="left")h.root.position.x-=s;if(d==="right")h.root.position.x+=s;h.root.rotation.y=({forward:0,back:Math.PI,left:Math.PI/2,right:-Math.PI/2})[d];h.root.position.x=THREE.MathUtils.clamp(h.root.position.x,-50,50);h.root.position.z=THREE.MathUtils.clamp(h.root.position.z,-50,50)}
 
@@ -2373,9 +2441,36 @@ h.legs.forEach(l=>l.rotation.set(0,0,0));
 h.knees.forEach(l=>l.rotation.set(0,0,0));
 h.ankles.forEach(l=>l.rotation.set(0,0,0));
 h.arms.forEach(a=>a.rotation.set(0,0,0));
+h.arms.forEach(a=>a.position.z=0);
 h.elbows.forEach(a=>a.rotation.set(0,0,0));
 h.wrists.forEach(a=>a.rotation.set(0,0,0));
-h.body.rotation.set(0,0,0);h.body.position.set(0,1.1,0);h.root.position.y=0;h.root.rotation.z=0;h.mouth.scale.y=h.emotion==="surprised"?.045:.012;const walking=h.action==="walk"||h.action==="run",speed=h.action==="run"?8.5:5.2;
+h.body.rotation.set(0,0,0);h.body.position.set(0,1.1,0);h.root.position.y=0;h.root.rotation.z=0;h.mouth.scale.y=h.emotion==="surprised"?.045:.012;
+h.actionProps.apple.visible=h.action==="eat";
+h.actionProps.cup.visible=h.action==="drink";
+h.actionProps.book.visible=h.action==="hold";
+
+// Natural independent blinking for every character.
+const blinkInterval=2.7+(i%5)*.48;
+const blinkPhase=(t+i*.47)%blinkInterval;
+const blink=blinkPhase<.18?Math.sin(Math.PI*blinkPhase/.18):0;
+h.lids.forEach(l=>l.scale.y=.192*blink);
+
+// Subtle eye tracking and pupil movement.
+const gazeX=Math.sin(t*.65+i*1.7)*.018;
+const gazeY=Math.cos(t*.43+i)*.009;
+h.eyes.forEach((o,j)=>{
+ const side=j===0?-1:1;
+ o.position.set(side*.225+gazeX,.975+gazeY,.481);
+ h.pupils[j].position.set(side*.225+gazeX,.965+gazeY,.512);
+ h.glints[j][0].position.set(side*.19+gazeX,.915+gazeY,.534);
+ h.glints[j][1].position.set(side*.255+gazeX,1.025+gazeY,.532);
+});
+h.brows.forEach((b,j)=>{
+ const side=j===0?-1:1;
+ b.rotation.z=side*(.12+Math.sin(t*1.5+i)*.018);
+});
+
+const walking=h.action==="walk"||h.action==="run",speed=h.action==="run"?8.5:5.2;
 if(walking){
  const stride=t*speed;
  h.legs.forEach((l,j)=>{
@@ -2411,19 +2506,102 @@ else if(h.action==="dance"){
 else if(h.action==="jump")h.root.position.y=Math.abs(Math.sin(t*5))*1.3;
 else if(h.action==="wave")h.arms[1].rotation.z=1.1+Math.sin(t*5)*.7;
 else if(h.action==="talk"||h.action==="laugh"){h.body.rotation.y=Math.sin(t*5)*.06;h.arms[0].rotation.z=-.18;h.arms[1].rotation.z=.18}
-else if(h.action==="clap"){h.arms[0].rotation.z=-.6+Math.sin(t*12)*.2;h.arms[1].rotation.z=.6-Math.sin(t*12)*.2}
+else if(h.action==="clap"){
+ const clapPulse=Math.sin(t*10)*.09;
+ h.arms[0].rotation.z=2.15+clapPulse;
+ h.arms[1].rotation.z=-2.15-clapPulse;
+ h.arms[0].rotation.x=-.42;
+ h.arms[1].rotation.x=-.42;
+ h.elbows[0].rotation.z=.65+Math.sin(t*10)*.08;
+ h.elbows[1].rotation.z=-.65-Math.sin(t*10)*.08;
+ h.elbows[0].rotation.x=-.42;
+ h.elbows[1].rotation.x=-.42;
+ h.wrists[0].rotation.x=-.18;
+ h.wrists[1].rotation.x=-.18;
+}
 else if(h.action==="cheer"){h.arms.forEach((a,j)=>a.rotation.z=(j?1:-1)*2.25);h.root.position.y=Math.abs(Math.sin(t*7))*.15}
 else if(h.action==="bow")h.body.rotation.x=-Math.min(t*2,1)*.6;
 else if(h.action==="think"){h.arms[1].rotation.z=1.2;h.arms[1].rotation.x=-.7}
 else if(h.action==="sneak"){h.body.position.y=-.2;h.body.rotation.x=.2;h.legs.forEach((l,j)=>l.rotation.x=Math.sin(t*5+j*Math.PI)*.25)}
 else if(h.action==="sleep"){h.body.rotation.z=-.28;h.body.position.y=-.2}
+else if(h.action==="eat"){
+ // Bring the right hand in front of the face.
+ const chew=Math.sin(t*3.2);
+ const bite=Math.max(0,chew);
+
+ h.arms[1].rotation.z=-.55+chew*.035;
+ h.arms[1].rotation.x=-.45;
+
+ h.elbows[1].rotation.z=-.60+chew*.05;
+ h.elbows[1].rotation.x=-.35;
+
+ h.wrists[1].rotation.x=-.08+chew*.035;
+
+ // Gentle forward nod while eating.
+ h.body.position.y=1.075+Math.sin(t*3.2)*.008;
+ h.body.rotation.x=.06;
+
+ // Visible chewing.
+ h.mouth.scale.y=.012+bite*.025;
+}
+else if(h.action==="drink"){
+ // Keep the cup visible in front of the face.
+ const sip=Math.sin(t*2.2);
+
+ h.arms[1].rotation.z=-.55+sip*.025;
+ h.arms[1].rotation.x=-.45;
+
+ h.elbows[1].rotation.z=-.60+sip*.035;
+ h.elbows[1].rotation.x=-.35;
+
+ h.wrists[1].rotation.x=.12+sip*.025;
+
+ h.body.position.y=1.075+Math.sin(t*2.2)*.006;
+ h.body.rotation.x=.06;
+ h.mouth.scale.y=.012+Math.max(0,sip)*.018;
+}
+else if(h.action==="hold"){
+ h.arms[1].rotation.z=-.62;
+ h.arms[1].rotation.x=-.30;
+ h.elbows[1].rotation.z=-.35;
+ h.elbows[1].rotation.x=-.30;
+ h.wrists[1].rotation.x=.08;
+}
 else if(h.action==="spin"){h.root.rotation.y=t*5;h.arms.forEach((a,j)=>a.rotation.z=(j?1:-1)*.9)}
+if(h.action==="idle"){
+ // Gentle breathing while standing.
+ h.body.position.y+=Math.sin(t*1.8+i)*.012;
+ h.body.rotation.z+=Math.sin(t*1.2+i)*.008;
+}
 if(h.talkUntil>now)h.mouth.scale.y=.035});if(follow&&selected>=0&&heroes[selected]?.onMap){const p=heroes[selected].root.position;camera.lookAt(p.x,1,p.z)}renderer.render(scene,camera)}
-function setWorld(w){world=w;Object.entries(scene.userData.worlds).forEach(([k,g])=>g.visible=k===w);scene.background.set(w==="beach"?"#8bd5ed":"#94c9ee");$("worldLabel").textContent=({village:"🌳 Story Village",city:"🏙️ Cartoon City",beach:"🏖️ Sunny Beach"})[w];document.querySelectorAll("[data-world]").forEach(b=>b.classList.toggle("active",b.dataset.world===w));camera.position.set(18,13,25);camera.lookAt(0,0,0)}
+function applySunTime(value){
+ const level=THREE.MathUtils.clamp(value,0,100)/100;
+ const sun=scene.userData.sunLight,hemi=scene.userData.hemiLight;
+ if(!sun||!hemi)return;
+ const night=new THREE.Color("#101b35");
+ const sunset=new THREE.Color("#e99b70");
+ const day=new THREE.Color("#94c9ee");
+ const sky=level<.5?night.clone().lerp(sunset,level*2):sunset.clone().lerp(day,(level-.5)*2);
+ const fogNight=new THREE.Color("#263047");
+ const fogSunset=new THREE.Color("#d99b7b");
+ const fogDay=new THREE.Color("#94c9ee");
+ const fog=level<.5?fogNight.lerp(fogSunset,level*2):fogSunset.lerp(fogDay,(level-.5)*2);
+ scene.background.copy(sky);
+ if(scene.fog)scene.fog.color.copy(fog);
+ sun.intensity=.06+2.54*level;
+ sun.position.set(-22,-8+40*level,16);
+ sun.color.set(level<.5?"#ffd0a0":"#fff0d5");
+ hemi.intensity=.25+1.75*level;
+ hemi.color.set(level<.35?"#8290b8":"#eaf7ff");
+ hemi.groundColor.set(level<.35?"#30364b":"#68794c");
+ const label=$("sunTimeLabel");
+ if(label)label.textContent=level<.18?"Night":level<.42?"Late evening":level<.62?"Sunset":level<.85?"Morning":"Day";
+}
+function setWorld(w){world=w;Object.entries(scene.userData.worlds).forEach(([k,g])=>g.visible=k===w);scene.background.set(w==="beach"?"#8bd5ed":"#94c9ee");applySunTime(Number($("sunTime").value));$("worldLabel").textContent=({village:"🌳 Story Village",city:"🏙️ Cartoon City",beach:"🏖️ Sunny Beach"})[w];document.querySelectorAll("[data-world]").forEach(b=>b.classList.toggle("active",b.dataset.world===w));camera.position.set(108,78,150);camera.lookAt(0,0,0)}
 function applyLook(){const h=heroes[selected],shirt=$("shirt").value,skin=$("skin").value,hair=$("hair").value;h.body.traverse(o=>{if(o.isMesh&&o.userData.part==="shirt")o.material.color.set(shirt);if(o.isMesh&&o.userData.part==="skin")o.material.color.set(skin);if(o.isMesh&&o.userData.part==="hair")o.material.color.set(hair)});h.head.material.color.set(skin);h.base={shirt,skin,hair};msg("Character appearance updated.")}
 function startRecording(){if(!renderer.domElement.captureStream||!window.MediaRecorder){msg("Recording supported nahi hai. Latest Chrome try karo.");return}try{const width=Number($("recordQuality").value),height=Math.round(width*9/16);recording=true;renderer.setPixelRatio(1);renderer.setSize(width,height,false);camera.aspect=16/9;camera.updateProjectionMatrix();const stream=renderer.domElement.captureStream(30);recStream=stream;const mime=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:width>=1920?12000000:width>=1280?8000000:5000000}:undefined);chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType||"video/webm"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`cartoon-studio-${width}x${height}.webm`;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);recStream?.getTracks().forEach(t=>t.stop());recording=false;renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));resize();msg("16:9 video saved. Check your Downloads folder.")};recorder.start(1000);let start=Date.now();$("record").disabled=true;$("stopRecord").disabled=false;timer=setInterval(()=>{let s=Math.floor((Date.now()-start)/1000);$("timer").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")},500);msg(`Recording ${width}x${height} at 30 FPS…`)}catch(e){recording=false;resize();msg("Recording error: "+e.message)}}
 function stopRecording(){if(recorder&&recorder.state!=="inactive")recorder.stop();clearInterval(timer);$("record").disabled=false;$("stopRecord").disabled=true;$("timer").textContent="00:00"}
-document.querySelectorAll("[data-world]").forEach(b=>b.addEventListener("click",()=>setWorld(b.dataset.world)));document.querySelectorAll("#characterStore .hero").forEach(b=>b.addEventListener("click",()=>addHeroToMap(+b.dataset.hero)));
+$("sunTime").addEventListener("input",e=>applySunTime(Number(e.target.value)));document.querySelectorAll("[data-world]").forEach(b=>b.addEventListener("click",()=>setWorld(b.dataset.world)));document.querySelectorAll("#characterStore .hero").forEach(b=>b.addEventListener("click",()=>addHeroToMap(+b.dataset.hero)));
 $("mapCharacters").addEventListener("click",e=>{
  const select=e.target.closest("[data-map-hero]");
  const remove=e.target.closest("[data-remove-hero]");
@@ -2439,7 +2617,7 @@ $("characterFile").addEventListener("change",e=>{
 $("applyLook").addEventListener("click",applyLook);$("speak").addEventListener("click",()=>speak($("dialogue").value.trim()||"Namaste dost!"));$("voice").addEventListener("click",()=>{voice=!voice;$("voice").textContent=voice?"🔊 Voice: On":"🔇 Voice: Off";msg(voice?"Voice enabled.":"Voice disabled.")});
 $("conversation").addEventListener("click",()=>{const old=selected;selected=0;speak("Hello dost! Aaj kya karein?");setTimeout(()=>{selected=1;speak("Chalo ek naya adventure karte hain!")},2300);setTimeout(()=>selectHero(old),4700)});
 $("auto").addEventListener("click",()=>{auto=!auto;$("auto").textContent=auto?"⏸ Auto walk: On":"▶ Auto walk: Off";msg(auto?"Automatic walk started.":"Automatic walk paused.")});
-$("resetCamera").addEventListener("click",()=>{follow=false;$("follow").textContent="👁 Follow: Off";camera.position.set(18,13,25);camera.lookAt(0,0,0)});$("follow").addEventListener("click",()=>{follow=!follow;$("follow").textContent=follow?"👁 Follow: On":"👁 Follow: Off"});
-$("movie").addEventListener("click",()=>{movie=!movie;camera.fov=movie?34:46;camera.updateProjectionMatrix();camera.position.set(movie?13:18,movie?10:13,movie?34:25);camera.lookAt(0,0,0);$("cameraLabel").textContent=movie?"🎬 Cinematic Camera":"🎥 Camera 1"});
+$("resetCamera").addEventListener("click",()=>{follow=false;$("follow").textContent="👁 Follow: Off";camera.position.set(108,78,150);camera.lookAt(0,0,0)});$("follow").addEventListener("click",()=>{follow=!follow;$("follow").textContent=follow?"👁 Follow: On":"👁 Follow: Off"});
+$("movie").addEventListener("click",()=>{movie=!movie;camera.fov=movie?34:46;camera.updateProjectionMatrix();camera.position.set(movie?84:108,movie?66:78,movie?180:150);camera.lookAt(0,0,0);$("cameraLabel").textContent=movie?"🎬 Cinematic Camera":"🎥 Camera 1"});
 $("zoomIn").addEventListener("click",()=>zoom(.86));$("zoomOut").addEventListener("click",()=>zoom(1.16));$("record").addEventListener("click",startRecording);$("stopRecord").addEventListener("click",stopRecording);
 try{init()}catch(e){console.error(e);$("loading").textContent="3D engine failed: "+e.message;$("status").textContent="Engine error"}

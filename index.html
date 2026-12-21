@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101827">
 <title>3D Cartoon Studio V8 Cute Anime</title>
-<link rel="stylesheet" href="./css/style.css">
+<link rel="stylesheet" href="./css/style.css?v=28">
 </head>
 <body>
 <main class="app">
@@ -53,6 +53,9 @@
             <button data-action="sneak">🥷 Sneak</button>
             <button data-action="sleep">😴 Sleep</button>
             <button data-action="spin">🌀 Spin</button>
+            <button data-action="eat">🍎 Eat</button>
+            <button data-action="drink">🥤 Drink</button>
+            <button data-action="hold">📖 Hold</button>
           </div>
           <div class="emotion-controls">
             <h3>😊 Emotion</h3>
@@ -71,6 +74,10 @@
     <aside class="controls">
       <section class="panel"><h2>🌍 World & Camera</h2>
         <div class="row"><button data-world="village" class="active">🌳 Village</button><button data-world="city">🏙️ City</button><button data-world="beach">🏖️ Beach</button></div>
+        <div class="sun-control">
+          <label for="sunTime"><span>☀ Sun</span><output id="sunTimeLabel">Day</output></label>
+          <input id="sunTime" type="range" min="0" max="100" value="75" step="1">
+        </div>
         <div class="row"><button id="resetCamera">↻ Reset</button><button id="follow">👁 Follow: Off</button><button id="movie">🎥 Cinematic</button></div>
         <div class="row"><button id="zoomIn">＋ Zoom in</button><button id="zoomOut">－ Zoom out</button></div>
       </section>
