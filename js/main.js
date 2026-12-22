@@ -312,6 +312,17 @@ function house(p,x,z,wall,roof){
 }
 
 function createVillageNature(root){
+ // Performance mode: keep the tree system separate; skip optional wildlife,
+ // grass tufts and flower meshes.
+ root.userData.natureTreePerches=[];
+ root.userData.natureBirds=[];
+ root.userData.naturePlants=[];
+ root.userData.natureActors=[];
+ root.userData.natureDeer=[];
+ root.userData.natureTigers=[];
+ root.userData.natureButterflies=[];
+ return;
+
  const rand=(a,b)=>a+Math.random()*(b-a);
  const pick=a=>a[Math.floor(Math.random()*a.length)];
  const plants=[];
@@ -714,7 +725,14 @@ function createVillageNature(root){
  root.userData.natureDeer=deerActors;
  root.userData.natureTigers=tigerActors;
  root.userData.natureButterflies=butterflies;
+ [...actors,...deerActors,...tigerActors,...butterflies,...birds]
+  .forEach(item=>{if(item.root)item.root.visible=false;});
 }
+
+const natureAnimationState={
+ plants:false,birds:false,butterflies:false,
+ deer:false,tigers:false,pets:false,clouds:false
+};
 
 function updateVillageNature(dt,now){
  const root=scene?.userData?.worlds?.village;
@@ -725,14 +743,14 @@ function updateVillageNature(dt,now){
  dt=Math.min(Math.max(dt,0),.05);
  const t=now*.001;
 
- (data.naturePlants||[]).forEach(p=>{
+ if(natureAnimationState.plants)(data.naturePlants||[]).forEach(p=>{
   p.root.rotation.z=Math.sin(t*1.7+p.phase)*p.amount;
   p.root.rotation.x=Math.sin(t*1.15+p.phase*1.4)*p.amount*.22;
  });
 
  const perches=data.natureTreePerches||[];
  // Tigers alternate between stalking, chasing and resting.
- (data.natureTigers||[]).forEach(tiger=>{
+ if(natureAnimationState.tigers)(data.natureTigers||[]).forEach(tiger=>{
   tiger.phase+=dt;
   tiger.timer-=dt;
 
@@ -785,7 +803,7 @@ function updateVillageNature(dt,now){
  });
 
  // Deer calmly graze until a nearby chasing tiger makes them flee.
- (data.natureDeer||[]).forEach(deer=>{
+ if(natureAnimationState.deer)(data.natureDeer||[]).forEach(deer=>{
   deer.phase+=dt;
   deer.fleeTimer=Math.max(0,deer.fleeTimer-dt);
 
@@ -855,7 +873,7 @@ function updateVillageNature(dt,now){
 
 
 
- (data.natureActors||[]).forEach(a=>{
+ if(natureAnimationState.pets)(data.natureActors||[]).forEach(a=>{
   if(a._natureTimer===undefined){
    a._natureTimer=randNature(.5,3);
    a._naturePause=0;
@@ -922,7 +940,7 @@ function updateVillageNature(dt,now){
   }
  });
 
- (data.natureButterflies||[]).forEach(b=>{
+ if(natureAnimationState.butterflies)(data.natureButterflies||[]).forEach(b=>{
   b.phase+=dt;
   b.timer-=dt;
 
@@ -951,7 +969,7 @@ function updateVillageNature(dt,now){
   });
  });
 
- (data.natureBirds||[]).forEach(b=>{
+ if(natureAnimationState.birds)(data.natureBirds||[]).forEach(b=>{
   b.phase+=dt;
   b.timer-=dt;
 
@@ -4456,9 +4474,9 @@ function captureCharacterFaceBases(h){
  });
 }
 
-function init(){scene=new THREE.Scene();scene.background=new THREE.Color("#94c9ee");scene.fog=new THREE.Fog("#94c9ee",450,1000);camera=new THREE.PerspectiveCamera(46,16/9,.1,1100);camera.position.set(460,390,540);renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio||1,window.matchMedia("(max-width: 768px)").matches?1.15:1.25));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;stage.appendChild(renderer.domElement);const hemiLight=new THREE.HemisphereLight("#eaf7ff","#68794c",2.0);scene.add(hemiLight);scene.userData.hemiLight=hemiLight;const sun=new THREE.DirectionalLight("#fff0d5",2.6);scene.userData.sunLight=sun;sun.position.set(-22,32,16);sun.castShadow=true;sun.shadow.mapSize.set(window.matchMedia("(max-width: 768px)").matches?512:1024,window.matchMedia("(max-width: 768px)").matches?512:1024);sun.shadow.camera.left=-220;sun.shadow.camera.right=220;sun.shadow.camera.top=220;sun.shadow.camera.bottom=-220;scene.add(sun);applySunTime(Number($("sunTime").value));
+function init(){const mobilePerformanceMode=window.matchMedia("(max-width: 768px)").matches;scene=new THREE.Scene();scene.background=new THREE.Color("#94c9ee");scene.fog=new THREE.Fog("#94c9ee",450,1000);camera=new THREE.PerspectiveCamera(46,16/9,.1,1100);camera.position.set(460,390,540);renderer=new THREE.WebGLRenderer({antialias:!mobilePerformanceMode,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio||1,mobilePerformanceMode?1:1.25));renderer.shadowMap.enabled=false;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;stage.appendChild(renderer.domElement);const hemiLight=new THREE.HemisphereLight("#eaf7ff","#68794c",2.0);scene.add(hemiLight);scene.userData.hemiLight=hemiLight;const sun=new THREE.DirectionalLight("#fff0d5",2.6);scene.userData.sunLight=sun;sun.position.set(-22,32,16);sun.castShadow=false;sun.shadow.mapSize.set(mobilePerformanceMode?512:768,mobilePerformanceMode?512:768);sun.shadow.camera.left=-220;sun.shadow.camera.right=220;sun.shadow.camera.top=220;sun.shadow.camera.bottom=-220;scene.add(sun);applySunTime(Number($("sunTime").value));
 scene.userData.worlds={village:buildWorld("village"),city:buildWorld("city"),beach:buildWorld("beach")};
-createSkySystem();applySunTime(Number($("sunTime").value));scene.userData.worlds.city.visible=false;scene.userData.worlds.beach.visible=false;heroes=[
+createSkySystem();initNatureAnimationControls();applySunTime(Number($("sunTime").value));scene.userData.worlds.city.visible=false;scene.userData.worlds.beach.visible=false;heroes=[
 makeHero(-3.0,"#ff9b62","#f3c5a4","#593b35","boy"),
 makeHero(-1.0,"#82b9f2","#e9b99a","#49352b","boy"),
 makeHero(1.0,"#f28eb5","#f5c9b5","#57364b","girl"),
@@ -5056,8 +5074,8 @@ function setupJoystick(){
  });
 }
 
-let natureUpdateAccumulator=0;
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),now=performance.now();updateSkyClouds(dt,now);if(importedMixer&&importedActive)importedMixer.update(dt);
+let natureUpdateAccumulator=0,skyUpdateAccumulator=0;
+function animate(){requestAnimationFrame(animate);if(document.hidden){clock.getDelta();return}const dt=Math.min(clock.getDelta(),.05),now=performance.now();skyUpdateAccumulator+=dt;if(skyUpdateAccumulator>=1/20){updateSkyClouds(skyUpdateAccumulator,now);skyUpdateAccumulator=0}if(importedMixer&&importedActive)importedMixer.update(dt);
 if((Math.abs(joystickX)>.08||Math.abs(joystickY)>.08)&&selected>=0&&heroes[selected]?.onMap){
  continuousMove=false;
  const h=heroes[selected];
@@ -5227,7 +5245,7 @@ if(false&&h.action==="idle"){
   a.rotation.z=(j===0?-1:1)*(.012+Math.sin(phase*.8)*.012);
  });
 }
-if(h.talkUntil>now)h.mouth.scale.y=.035});natureUpdateAccumulator+=dt;if(natureUpdateAccumulator>=1/30){updateVillageNature(natureUpdateAccumulator,now);natureUpdateAccumulator=0}if(follow&&selected>=0&&heroes[selected]?.onMap){const p=heroes[selected].root.position,k=1-Math.exp(-3*dt);const desired=p.clone().add(followOffset.clone().multiplyScalar(farFollow?1.8:1));camera.position.lerp(desired,k);camera.lookAt(p.x,p.y+4,p.z)}renderer.render(scene,camera)}
+if(h.talkUntil>now)h.mouth.scale.y=.035});if(scene.userData.worlds?.village?.visible){natureUpdateAccumulator+=dt;if(natureUpdateAccumulator>=1/20){updateVillageNature(natureUpdateAccumulator,now);natureUpdateAccumulator=0}}else{natureUpdateAccumulator=0}if(follow&&selected>=0&&heroes[selected]?.onMap){const p=heroes[selected].root.position,k=1-Math.exp(-3*dt);const desired=p.clone().add(followOffset.clone().multiplyScalar(farFollow?1.8:1));camera.position.lerp(desired,k);camera.lookAt(p.x,p.y+4,p.z)}renderer.render(scene,camera)}
 
 function createSkySystem(){
  const skyGroup=new THREE.Group();
@@ -5247,6 +5265,14 @@ function createSkySystem(){
  skyGroup.add(sunVisual);
 
  const clouds=[];
+ // Performance mode: keep the sun, skip optional cloud meshes.
+ scene.userData.skySystem={
+  group:skyGroup,
+  sunVisual,
+  clouds
+ };
+ return;
+
  const cloudColors=["#ffffff","#f4f7fa","#e8eef5"];
 
  for(let i=0;i<13;i++){
@@ -5295,9 +5321,11 @@ function createSkySystem(){
   sunVisual,
   clouds
  };
+ clouds.forEach(cloud=>cloud.visible=false);
 }
 
 function updateSkyClouds(dt,now){
+ if(!natureAnimationState.clouds)return;
  const sky=scene.userData.skySystem;
  if(!sky)return;
 
@@ -5357,7 +5385,7 @@ function applySunTime(value){
  sun.color.set(
   horizon>.35 ? "#ffbd83" : "#fff0d5"
  );
- sun.castShadow=true;
+ sun.castShadow=false;
 
  hemi.intensity=.22+1.8*daylight;
  hemi.color.set(daylight<.2?"#8290b8":"#eaf7ff");
@@ -5399,10 +5427,183 @@ function applySunTime(value){
  }
 }
 
+
+function applyNatureAnimationState(){
+ const root=scene?.userData?.worlds?.village;
+ if(root){
+  const d=root.userData;
+  [
+   [d.natureActors,natureAnimationState.pets],
+   [d.natureDeer,natureAnimationState.deer],
+   [d.natureTigers,natureAnimationState.tigers],
+   [d.natureButterflies,natureAnimationState.butterflies],
+   [d.natureBirds,natureAnimationState.birds]
+  ].forEach(([items,on])=>{
+   (items||[]).forEach(item=>{
+    if(item.root)item.root.visible=on;
+   });
+  });
+ }
+ const sky=scene?.userData?.skySystem;
+ if(sky)sky.clouds.forEach(c=>{
+  c.visible=natureAnimationState.clouds;
+ });
+
+ document.querySelectorAll("[data-nature-toggle]").forEach(b=>{
+  const on=!!natureAnimationState[b.dataset.natureToggle];
+  b.textContent=(on?"⏸ ":"▶ ")+b.dataset.label+(on?" ON":" OFF");
+  b.classList.toggle("active",on);
+ });
+
+ const master=document.getElementById("natureMaster");
+ if(master){
+  const all=Object.values(natureAnimationState).every(Boolean);
+  master.textContent=all?"⏸ Stop All Animations":"▶ Start All Animations";
+  master.classList.toggle("active",all);
+ }
+}
+
+function initNatureAnimationControls(){
+ document.querySelectorAll("[data-nature-toggle]").forEach(b=>{
+  b.addEventListener("click",()=>{
+   const key=b.dataset.natureToggle;
+   natureAnimationState[key]=!natureAnimationState[key];
+   applyNatureAnimationState();
+  });
+ });
+
+ const master=document.getElementById("natureMaster");
+ if(master)master.addEventListener("click",()=>{
+  const all=Object.values(natureAnimationState).every(Boolean);
+  Object.keys(natureAnimationState).forEach(k=>{
+   natureAnimationState[k]=!all;
+  });
+  applyNatureAnimationState();
+ });
+
+ applyNatureAnimationState();
+}
+
 function setWorld(w){world=w;Object.entries(scene.userData.worlds).forEach(([k,g])=>g.visible=k===w);scene.background.set(w==="beach"?"#8bd5ed":"#94c9ee");applySunTime(Number($("sunTime").value));$("worldLabel").textContent=({village:"🌳 Story Village",city:"🏙️ Cartoon City",beach:"🏖️ Sunny Beach"})[w];document.querySelectorAll("[data-world]").forEach(b=>b.classList.toggle("active",b.dataset.world===w));camera.position.set(w==="village"?460:108,w==="village"?390:78,w==="village"?540:150);camera.lookAt(0,0,0)}
 function applyLook(){const h=heroes[selected],shirt=$("shirt").value,skin=$("skin").value,hair=$("hair").value;h.body.traverse(o=>{if(o.isMesh&&o.userData.part==="shirt")o.material.color.set(shirt);if(o.isMesh&&o.userData.part==="skin")o.material.color.set(skin);if(o.isMesh&&o.userData.part==="hair")o.material.color.set(hair)});h.head.material.color.set(skin);h.base={shirt,skin,hair};msg("Character appearance updated.")}
-function startRecording(){if(!renderer.domElement.captureStream||!window.MediaRecorder){msg("Recording supported nahi hai. Latest Chrome try karo.");return}try{const width=Number($("recordQuality").value),height=Math.round(width*9/16);recording=true;renderer.setPixelRatio(1);renderer.setSize(width,height,false);camera.aspect=16/9;camera.updateProjectionMatrix();const stream=renderer.domElement.captureStream(30);recStream=stream;const mime=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:width>=1920?12000000:width>=1280?8000000:5000000}:undefined);chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType||"video/webm"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`cartoon-studio-${width}x${height}.webm`;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);recStream?.getTracks().forEach(t=>t.stop());recording=false;renderer.setPixelRatio(Math.min(devicePixelRatio||1,window.matchMedia("(max-width: 768px)").matches?1:1.25));resize();msg("16:9 video saved. Check your Downloads folder.")};recorder.start(1000);let start=Date.now();$("record").disabled=true;$("stopRecord").disabled=false;timer=setInterval(()=>{let s=Math.floor((Date.now()-start)/1000);$("timer").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")},500);msg(`Recording ${width}x${height} at 30 FPS…`)}catch(e){recording=false;resize();msg("Recording error: "+e.message)}}
-function stopRecording(){if(recorder&&recorder.state!=="inactive")recorder.stop();clearInterval(timer);$("record").disabled=false;$("stopRecord").disabled=true;$("timer").textContent="00:00"}
+function startRecording(){
+ if(!renderer.domElement.captureStream||!window.MediaRecorder){
+  msg("Recording supported nahi hai. Latest Chrome try karo.");
+  return;
+ }
+ if(recording)return;
+
+ try{
+  const isMobile=window.matchMedia("(max-width: 768px)").matches;
+  const selectedWidth=Number($("recordQuality").value)||1280;
+
+  // Mobile par stable recording resolution; desktop par selected quality.
+  const width=isMobile?Math.min(selectedWidth,854):selectedWidth;
+  const height=Math.round(width*9/16);
+  const fps=isMobile?15:30;
+  const bitrate=width>=1920?8000000:width>=1280?4000000:1800000;
+
+  recording=true;
+  renderer.setPixelRatio(1);
+  renderer.setSize(width,height,false);
+  camera.aspect=16/9;
+  camera.updateProjectionMatrix();
+  renderer.render(scene,camera);
+
+  const stream=renderer.domElement.captureStream(fps);
+  recStream=stream;
+
+  // Android par VP8 ko pehle try karo; VP9 ko fallback rakho.
+  const mime=[
+   "video/webm;codecs=vp8",
+   "video/webm",
+   "video/webm;codecs=vp9"
+  ].find(t=>MediaRecorder.isTypeSupported(t));
+
+  recorder=new MediaRecorder(stream,{
+   ...(mime?{mimeType:mime}:{}),
+   videoBitsPerSecond:bitrate
+  });
+
+  chunks=[];
+  recorder.ondataavailable=e=>{
+   if(e.data&&e.data.size)chunks.push(e.data);
+  };
+
+  recorder.onstop=()=>{
+   const blob=new Blob(chunks,{type:recorder.mimeType||"video/webm"});
+   if(blob.size){
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");
+    a.href=url;
+    a.download=`cartoon-studio-${width}x${height}.webm`;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+   }
+
+   recStream?.getTracks().forEach(t=>t.stop());
+   recStream=null;
+   recording=false;
+
+   renderer.setPixelRatio(Math.min(
+    devicePixelRatio||1,
+    window.matchMedia("(max-width: 768px)").matches?1:1.25
+   ));
+   resize();
+
+   $("record").disabled=false;
+   $("stopRecord").disabled=true;
+   clearInterval(timer);
+   $("timer").textContent="00:00";
+
+   msg(blob.size
+    ?"Video saved. Downloads folder check karo."
+    :"Recording empty hai. Dobara try karo.");
+  };
+
+  recorder.onerror=e=>{
+   msg("Recording error: "+(e.error?.message||"MediaRecorder error"));
+  };
+
+  recorder.start(1000);
+  const start=Date.now();
+
+  $("record").disabled=true;
+  $("stopRecord").disabled=false;
+
+  timer=setInterval(()=>{
+   const s=Math.floor((Date.now()-start)/1000);
+   $("timer").textContent=
+    String(Math.floor(s/60)).padStart(2,"0")+":"+
+    String(s%60).padStart(2,"0");
+  },500);
+
+  msg(`Recording ${width}x${height} at ${fps} FPS...`);
+ }catch(e){
+  recording=false;
+  recStream?.getTracks().forEach(t=>t.stop());
+  recStream=null;
+  clearInterval(timer);
+  renderer.setPixelRatio(Math.min(
+   devicePixelRatio||1,
+   window.matchMedia("(max-width: 768px)").matches?1:1.25
+  ));
+  resize();
+  $("record").disabled=false;
+  $("stopRecord").disabled=true;
+  msg("Recording error: "+e.message);
+ }
+}
+
+function stopRecording(){
+ if(recorder&&recorder.state!=="inactive"){
+  recorder.stop();
+ }else{
+  clearInterval(timer);
+  $("record").disabled=false;
+  $("stopRecord").disabled=true;
+ }
+}
 $("sunTime").addEventListener("input",e=>applySunTime(Number(e.target.value)));document.querySelectorAll("[data-world]").forEach(b=>b.addEventListener("click",()=>setWorld(b.dataset.world)));document.querySelectorAll("#characterStore .hero").forEach(b=>b.addEventListener("click",()=>addHeroToMap(+b.dataset.hero)));
 $("mapCharacters").addEventListener("click",e=>{
  const select=e.target.closest("[data-map-hero]");

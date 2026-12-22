@@ -846,3 +846,46 @@ footer{text-align:center}
     flex: 1 1 100%;
   }
 }
+
+/* V27 - Animation controls visibility and mobile layout */
+@media (max-width:850px) {
+  .controls {
+    display:grid !important;
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    align-items:start !important;
+    width:100% !important;
+    gap:8px !important;
+  }
+
+  /* Animation panel full width */
+  .controls > .panel:nth-child(2) {
+    grid-column:1 / -1 !important;
+    width:auto !important;
+  }
+
+  /* Character panel full width */
+  .controls > .panel:nth-child(4) {
+    grid-column:1 / -1 !important;
+  }
+
+  #natureMaster {
+    width:100% !important;
+    min-height:42px !important;
+    margin:5px 0 !important;
+  }
+
+  .controls > .panel:nth-child(2) .row {
+    display:grid !important;
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    gap:7px !important;
+  }
+
+  .controls > .panel:nth-child(2) .row button {
+    width:100% !important;
+    min-width:0 !important;
+    min-height:42px !important;
+    white-space:normal !important;
+    overflow-wrap:anywhere !important;
+    font-size:11px !important;
+  }
+}
