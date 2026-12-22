@@ -431,6 +431,180 @@ function createVillageNature(root){
   makeAnimal(kind,spot.x,spot.z);
  }
 
+
+ // Deer herd: detailed cartoon bodies, antlers and four animated legs.
+ const deerActors=[];
+ const deerColours=["#bd8953","#d49b61","#c28a50","#e0b47b","#a97849"];
+
+ function makeDeer(x,z,i){
+  const animal=group(root,x,0,z);
+  const coat=deerColours[i%deerColours.length];
+  const legs=[];
+
+  const body=mesh(animal,new THREE.SphereGeometry(1,20,16),
+   coat,0,.78,0);
+  body.scale.set(.34,.39,.68);
+
+  const chest=mesh(animal,new THREE.SphereGeometry(.29,16,12),
+   coat,0,.88,.39);
+  chest.scale.set(.85,1.2,.85);
+
+  const neck=mesh(animal,new THREE.SphereGeometry(.22,16,12),
+   coat,0,1.02,.53);
+  neck.scale.set(.8,1.55,.85);
+  neck.rotation.x=-.28;
+
+  const head=group(animal,0,1.36,.72);
+  mesh(head,new THREE.SphereGeometry(.22,18,14),
+   coat,0,0,.08).scale.set(.85,.9,1.15);
+
+  const muzzle=mesh(head,new THREE.SphereGeometry(.13,14,10),
+   "#e9c49c",0,-.09,.24);
+  muzzle.scale.set(.8,.65,1);
+
+  sphere(head,0,-.035,.35,.045,"#35251d");
+
+  for(const side of [-1,1]){
+   const eye=mesh(head,new THREE.SphereGeometry(.035,10,8),
+    "#ffffff",side*.13,.055,.20);
+   sphere(head,side*.14,.055,.228,.019,"#201712");
+
+   const ear=mesh(head,new THREE.SphereGeometry(.085,12,8),
+    coat,side*.19,.12,-.01);
+   ear.scale.set(.55,1.65,.48);
+   ear.rotation.z=side*-.3;
+
+   if(i%3!==0){
+    const antler=group(head,side*.105,.17,-.005);
+    const base=mesh(antler,new THREE.CylinderGeometry(.018,.028,.22,7),
+     "#e8d6b6",0,.11,0);
+    base.rotation.z=side*-.18;
+    const tine1=mesh(antler,new THREE.CylinderGeometry(.012,.019,.13,6),
+     "#e8d6b6",side*.045,.19,0);
+    tine1.rotation.z=side*-.65;
+    const tine2=mesh(antler,new THREE.CylinderGeometry(.01,.016,.11,6),
+     "#e8d6b6",side*-.025,.25,0);
+    tine2.rotation.z=side*.45;
+   }
+  }
+
+  for(const xSide of [-1,1]){
+   for(const zSide of [-1,1]){
+    const leg=group(animal,xSide*.19,.62,zSide*.43);
+    const limb=mesh(leg,new THREE.CylinderGeometry(.055,.038,.48,9),
+     coat,0,-.22,0);
+    limb.rotation.x=-.05;
+    sphere(leg,0,-.46,.045,.065,"#49372a");
+    legs.push(leg);
+   }
+  }
+
+  const tail=group(animal,0,.92,-.61);
+  const tailMesh=mesh(tail,new THREE.ConeGeometry(.075,.22,8),
+   "#f0dfc9",0,.08,-.08);
+  tailMesh.rotation.x=-.65;
+
+  // Small white spots on the back.
+  for(let k=0;k<5;k++){
+   const spot=mesh(animal,new THREE.SphereGeometry(.035,8,6),
+    "#f4e4c8",-.20+(k%2)*.12,1.08,-.28+Math.floor(k/2)*.18);
+   spot.scale.set(1,.45,1);
+  }
+
+  animal.position.set(x,0,z);
+  deerActors.push({
+   root:animal,legs,tail,phase:Math.random()*6,
+   target:new THREE.Vector3(x,0,z),
+   fleeing:false,fleeTimer:0
+  });
+ }
+
+ for(let i=0;i<18;i++){
+  const spot=randomVillageNatureSpot(true);
+  makeDeer(spot.x,spot.z,i);
+ }
+
+ // Two striped cartoon tigers with articulated legs and tails.
+ const tigerActors=[];
+
+ function makeTiger(x,z,index){
+  const tiger=group(root,x,0,z);
+  const legs=[];
+  const orange="#ed9635";
+  const black="#28201d";
+  const cream="#f5dfbd";
+
+  const body=mesh(tiger,new THREE.SphereGeometry(1,24,18),
+   orange,0,.55,0);
+  body.scale.set(.48,.43,.85);
+
+  // Distinct dark tiger stripes on both flanks.
+  for(const side of [-1,1]){
+   for(let k=0;k<5;k++){
+    const stripe=mesh(tiger,new THREE.BoxGeometry(.035,.30,.09),
+     black,side*.445,.59,-.52+k*.25);
+    stripe.rotation.z=(k%2?-.20:.20)*side;
+    stripe.rotation.x=(k%2?.18:-.18);
+   }
+  }
+
+  const chest=mesh(tiger,new THREE.SphereGeometry(.31,16,12),
+   orange,0,.65,.59);
+  chest.scale.set(1,.95,.85);
+
+  const head=group(tiger,0,.83,.77);
+  mesh(head,new THREE.SphereGeometry(.29,20,16),
+   orange,0,0,.04);
+
+  const muzzle=mesh(head,new THREE.SphereGeometry(.17,14,12),
+   cream,0,-.13,.23);
+  muzzle.scale.set(1,.65,.9);
+
+  sphere(head,0,-.08,.37,.045,black);
+
+  for(const side of [-1,1]){
+   const ear=mesh(head,new THREE.SphereGeometry(.10,12,10),
+    orange,side*.20,.22,-.04);
+   ear.scale.set(.85,1,.55);
+   sphere(head,side*.105,.055,.27,.045,"#f8e6c9");
+   sphere(head,side*.11,.055,.30,.022,"#201713");
+   const cheek=mesh(head,new THREE.SphereGeometry(.12,12,10),
+    cream,side*.15,-.10,.16);
+   cheek.scale.set(1,.7,.7);
+  }
+
+  // Four strong animated legs.
+  for(const side of [-1,1]){
+   for(const front of [-1,1]){
+    const leg=group(tiger,side*.29,.43,front*.48);
+    mesh(leg,new THREE.CylinderGeometry(.095,.075,.39,10),
+     orange,0,-.17,0);
+    sphere(leg,0,-.38,.055,.105,cream);
+    legs.push(leg);
+   }
+  }
+
+  const tail=group(tiger,0,.66,-.76);
+  for(let k=0;k<4;k++){
+   const segment=mesh(tail,new THREE.CylinderGeometry(
+    .045-k*.006,.055-k*.006,.20,8),
+    k%2===0?orange:black,0,0,-.10-k*.17);
+   segment.rotation.x=-.65;
+  }
+
+  tiger.position.set(x,0,z);
+  tigerActors.push({
+   root:tiger,legs,tail,phase:Math.random()*6,
+   state:"rest",timer:Math.random()*5+2,
+   prey:null,chaseTime:0
+  });
+ }
+
+ for(let i=0;i<2;i++){
+  const spot=randomVillageNatureSpot(true);
+  makeTiger(spot.x,spot.z,i);
+ }
+
  // Butterflies with individually animated wings.
  const wingColors=["#ff79b7","#72c7ff","#ffd65e","#b99aff","#ff986e"];
  for(let i=0;i<6;i++){
@@ -537,115 +711,292 @@ function createVillageNature(root){
 
  root.userData.naturePlants=plants;
  root.userData.natureActors=actors;
+ root.userData.natureDeer=deerActors;
+ root.userData.natureTigers=tigerActors;
  root.userData.natureButterflies=butterflies;
 }
 
 function updateVillageNature(dt,now){
- if(world!=="village"||!scene?.userData?.worlds?.village)return;
- const root=scene.userData.worlds.village;
+ const root=scene?.userData?.worlds?.village;
+ if(!root)return;
  const data=root.userData;
  if(!data.natureActors)return;
 
+ dt=Math.min(Math.max(dt,0),.05);
  const t=now*.001;
- data.naturePlants.forEach(p=>{
+
+ (data.naturePlants||[]).forEach(p=>{
   p.root.rotation.z=Math.sin(t*1.7+p.phase)*p.amount;
+  p.root.rotation.x=Math.sin(t*1.15+p.phase*1.4)*p.amount*.22;
  });
 
- // One shared turn system: only one creature moves at a time.
- let scheduler=data.natureScheduler;
- if(!scheduler){
-  scheduler={
-   items:[
-    ...data.natureActors.map(ref=>({kind:"animal",ref})),
-    ...data.natureButterflies.map(ref=>({kind:"butterfly",ref})),
-    ...(data.natureBirds||[]).map(ref=>({kind:"bird",ref}))
-   ],
-   active:null,
-   cursor:0,
-   nextAt:now+1200
-  };
-  data.natureScheduler=scheduler;
- }
+ const perches=data.natureTreePerches||[];
+ // Tigers alternate between stalking, chasing and resting.
+ (data.natureTigers||[]).forEach(tiger=>{
+  tiger.phase+=dt;
+  tiger.timer-=dt;
 
- if(!scheduler.active&&now>=scheduler.nextAt&&scheduler.items.length){
-  const item=scheduler.items[scheduler.cursor%scheduler.items.length];
-  scheduler.cursor=(scheduler.cursor+1)%scheduler.items.length;
-  scheduler.active=item;
-  const ref=item.ref;
+  if(tiger.state==="rest"&&tiger.timer<=0&&data.natureDeer.length){
+   let nearest=null;
+   let best=Infinity;
+   for(const deer of data.natureDeer){
+    const d=tiger.root.position.distanceTo(deer.root.position);
+    if(d<best){best=d;nearest=deer;}
+   }
+   tiger.prey=nearest;
+   tiger.state="chase";
+   tiger.chaseTime=randNature(5,9);
+  }
 
-  if(item.kind==="animal"){
-   const spot=randomVillageNatureSpot(false);
-   ref.target.set(spot.x,0,spot.z);
-  }else if(item.kind==="butterfly"){
-   const spot=randomVillageNatureSpot(false);
-   ref.target.set(spot.x,randNature(.35,.75),spot.z);
-  }else{
-   const perches=data.natureTreePerches||[];
-   const perch=perches[Math.floor(Math.random()*perches.length)];
-   if(perch)ref.target.set(
-    perch.x+randNature(-.4,.4),perch.y,
-    perch.z+randNature(-.4,.4)
+  if(tiger.state==="chase"){
+   tiger.chaseTime-=dt;
+   const prey=tiger.prey;
+
+   if(!prey||tiger.chaseTime<=0){
+    tiger.state="rest";
+    tiger.timer=randNature(4,9);
+    tiger.prey=null;
+   }else{
+    const dx=prey.root.position.x-tiger.root.position.x;
+    const dz=prey.root.position.z-tiger.root.position.z;
+    const distance=Math.hypot(dx,dz);
+
+    if(distance>1.9){
+     const step=Math.min(distance,4.2*dt);
+     tiger.root.position.x+=dx/distance*step;
+     tiger.root.position.z+=dz/distance*step;
+     tiger.root.rotation.y=Math.atan2(dx,dz);
+    }else{
+     // Cartoon chase stops briefly near the deer; no contact or injury.
+     tiger.state="rest";
+     tiger.timer=randNature(5,9);
+     tiger.prey=null;
+    }
+   }
+  }
+
+  const running=tiger.state==="chase";
+  const gait=Math.sin(tiger.phase*(running?13:2));
+  tiger.legs.forEach((leg,i)=>{
+   leg.rotation.x=running?gait*(i%2===0?1:-1)*.65:0;
+  });
+  tiger.tail.rotation.x=Math.sin(tiger.phase*2.2)*.22;
+  tiger.root.position.y=running?Math.abs(gait)*.035:0;
+ });
+
+ // Deer calmly graze until a nearby chasing tiger makes them flee.
+ (data.natureDeer||[]).forEach(deer=>{
+  deer.phase+=dt;
+  deer.fleeTimer=Math.max(0,deer.fleeTimer-dt);
+
+  let danger=null;
+  let dangerDistance=Infinity;
+
+  for(const tiger of data.natureTigers||[]){
+   if(tiger.state!=="chase")continue;
+   const d=deer.root.position.distanceTo(tiger.root.position);
+   if(d<13&&d<dangerDistance){
+    danger=tiger;
+    dangerDistance=d;
+   }
+  }
+
+  if(danger){
+   const dx=deer.root.position.x-danger.root.position.x;
+   const dz=deer.root.position.z-danger.root.position.z;
+   const len=Math.max(.01,Math.hypot(dx,dz));
+   const spot=randomVillageNatureSpot(true);
+   const awayX=deer.root.position.x+(dx/len)*randNature(10,17);
+   const awayZ=deer.root.position.z+(dz/len)*randNature(10,17);
+   deer.target.set(
+    Math.max(-82,Math.min(82,awayX+(spot.x-deer.root.position.x)*.25)),
+    0,
+    Math.max(-82,Math.min(82,awayZ+(spot.z-deer.root.position.z)*.25))
    );
-   ref.state="fly";
+   deer.fleeing=true;
+   deer.fleeTimer=1.2;
+  }else if(deer.fleeTimer<=0){
+   deer.fleeing=false;
   }
- }
 
- const item=scheduler.active;
- if(!item)return;
+  if(!deer.fleeing&&deer._grazeTimer===undefined){
+   deer._grazeTimer=randNature(2,6);
+  }
 
- const ref=item.ref;
- ref.phase+=dt;
- const dx=ref.target.x-ref.root.position.x;
- const dy=ref.target.y-ref.root.position.y;
- const dz=ref.target.z-ref.root.position.z;
- const distance=item.kind==="animal"?Math.hypot(dx,dz):Math.hypot(dx,dy,dz);
- const speed=item.kind==="animal"?(ref.kind==="monkey"?2.0:1.65):
-  item.kind==="butterfly"?1.05:7.5;
- const step=Math.min(distance,speed*dt);
+  if(!deer.fleeing){
+   deer._grazeTimer-=dt;
+   if(deer._grazeTimer<=0){
+    const spot=randomVillageNatureSpot(true);
+    deer.target.set(spot.x,0,spot.z);
+    deer._grazeTimer=randNature(4,9);
+   }
+  }
 
- if(distance>.08){
-  ref.root.position.x+=dx/distance*step;
-  if(item.kind!=="animal")ref.root.position.y+=dy/distance*step;
-  ref.root.position.z+=dz/distance*step;
-  ref.root.rotation.y=Math.atan2(dx,dz);
- }
+  const dx=deer.target.x-deer.root.position.x;
+  const dz=deer.target.z-deer.root.position.z;
+  const distance=Math.hypot(dx,dz);
+  const speed=deer.fleeing?5.4:1.0;
+  const moving=distance>.35;
 
- if(item.kind==="animal"){
-  const gait=Math.sin(ref.phase*(ref.kind==="monkey"?9:7));
-  ref.legs.forEach((leg,j)=>{
-   leg.rotation.x=gait*(j===0?1:-1)*.58;
+  if(moving){
+   const step=Math.min(distance,speed*dt);
+   deer.root.position.x+=dx/distance*step;
+   deer.root.position.z+=dz/distance*step;
+   deer.root.rotation.y=Math.atan2(dx,dz);
+  }
+
+  const gait=Math.sin(deer.phase*(deer.fleeing?15:3));
+  deer.legs.forEach((leg,i)=>{
+   leg.rotation.x=moving?gait*(i%2===0?1:-1)*(deer.fleeing?.72:.12):0;
   });
-  ref.root.position.y=Math.abs(gait)*.045;
-  ref.tail.rotation.x=(ref.kind==="monkey"?.22:.14)*Math.sin(ref.phase*3);
- }else if(item.kind==="butterfly"){
-  ref.root.position.y+=Math.sin(ref.phase*3)*dt*.08;
-  ref.wings.forEach(w=>{
-   w.pivot.rotation.z=w.side*Math.sin(ref.phase*12)*.65;
-  });
- }else{
-  const flap=Math.sin(ref.phase*12);
-  ref.wings.forEach(w=>{
-   w.pivot.rotation.z=w.side*flap*.8;
-  });
-  ref.root.position.y+=Math.sin(ref.phase*4)*dt*.08;
- }
+  deer.tail.rotation.x=Math.sin(deer.phase*3)*.18;
+  deer.root.position.y=deer.fleeing?Math.abs(gait)*.045:0;
+ });
 
- const arrived=item.kind==="animal"?distance<.8:
-  item.kind==="butterfly"?distance<.18:distance<.4;
 
- if(arrived){
-  if(item.kind==="animal"){
-   ref.legs.forEach(leg=>leg.rotation.x=0);
-   ref.root.position.y=0;
-  }else if(item.kind==="butterfly"){
-   ref.wings.forEach(w=>w.pivot.rotation.z=0);
+
+ (data.natureActors||[]).forEach(a=>{
+  if(a._natureTimer===undefined){
+   a._natureTimer=randNature(.5,3);
+   a._naturePause=0;
+   a._natureMoving=false;
+  }
+
+  a.phase+=dt;
+  a._natureTimer-=dt;
+
+  if(a._naturePause>0){
+   a._naturePause-=dt;
+   a._natureMoving=false;
+  }else if(a._natureTimer<=0){
+   const monkey=a.kind==="monkey";
+   const climb=monkey&&perches.length>0&&Math.random()<.62;
+
+   if(climb){
+    const perch=perches[Math.floor(Math.random()*perches.length)];
+    a.target.set(perch.x+randNature(-.35,.35),
+     Math.max(1.2,perch.y-.45),perch.z+randNature(-.35,.35));
+   }else{
+    const spot=randomVillageNatureSpot(true);
+    a.target.set(spot.x,0,spot.z);
+   }
+
+   a._natureMoving=true;
+   a._natureTimer=randNature(3,7);
+  }
+
+  const dx=a.target.x-a.root.position.x;
+  const dy=a.target.y-a.root.position.y;
+  const dz=a.target.z-a.root.position.z;
+  const distance=Math.hypot(dx,dy,dz);
+  const speed=a.kind==="monkey"?2.15:1.8;
+
+  if(a._natureMoving&&distance>.12){
+   const step=Math.min(distance,speed*dt);
+   a.root.position.x+=dx/distance*step;
+   a.root.position.y+=dy/distance*step;
+   a.root.position.z+=dz/distance*step;
+   if(Math.abs(dx)+Math.abs(dz)>.01)a.root.rotation.y=Math.atan2(dx,dz);
+  }else if(a._natureMoving&&distance<=.12){
+   a.root.position.copy(a.target);
+   a._natureMoving=false;
+   a._naturePause=randNature(1.5,4.5);
+   a._natureTimer=randNature(2,5);
+  }
+
+  const moving=a._natureMoving&&distance>.15;
+  const gait=Math.sin(a.phase*(a.kind==="monkey"?9:7));
+  a.legs.forEach((leg,j)=>{
+   leg.rotation.x=moving?gait*(j===0?1:-1)*.58:0;
+  });
+
+  if(a.kind==="monkey"){
+   a.tail.rotation.x=.3+.22*Math.sin(a.phase*2.8);
+   a.tail.rotation.z=Math.sin(a.phase*2)*.12;
   }else{
-   ref.state="tree";
-   ref.wings.forEach(w=>w.pivot.rotation.z=0);
+   a.tail.rotation.x=-.25+.18*Math.sin(a.phase*4);
   }
-  scheduler.active=null;
-  scheduler.nextAt=now+randNature(3500,7500);
- }
+
+  if(!moving&&a.root.position.y>0){
+   a.root.position.y=Math.max(0,a.root.position.y-dt*.12);
+  }
+ });
+
+ (data.natureButterflies||[]).forEach(b=>{
+  b.phase+=dt;
+  b.timer-=dt;
+
+  if(b.timer<=0){
+   const spot=randomVillageNatureSpot(false);
+   b.target.set(spot.x,randNature(1,2.6),spot.z);
+   b.timer=randNature(2.5,6);
+  }
+
+  const dx=b.target.x-b.root.position.x;
+  const dy=b.target.y-b.root.position.y;
+  const dz=b.target.z-b.root.position.z;
+  const distance=Math.hypot(dx,dy,dz);
+  const step=Math.min(distance,b.speed*dt);
+
+  if(distance>.08){
+   b.root.position.x+=dx/distance*step;
+   b.root.position.y+=dy/distance*step;
+   b.root.position.z+=dz/distance*step;
+   b.root.rotation.y=Math.atan2(dx,dz);
+  }
+
+  b.root.position.y+=Math.sin(b.phase*3.2)*dt*.12;
+  b.wings.forEach(w=>{
+   w.pivot.rotation.z=w.side*Math.sin(b.phase*15)*.78;
+  });
+ });
+
+ (data.natureBirds||[]).forEach(b=>{
+  b.phase+=dt;
+  b.timer-=dt;
+
+  if(b.timer<=0&&b.state!=="fly"){
+   if(perches.length&&Math.random()<.78){
+    const perch=perches[Math.floor(Math.random()*perches.length)];
+    b.target.set(perch.x+randNature(-.3,.3),perch.y,
+     perch.z+randNature(-.3,.3));
+    b.landType="tree";
+   }else{
+    const spot=randomVillageNatureSpot(true);
+    b.target.set(spot.x,.24,spot.z);
+    b.landType="ground";
+   }
+   b.state="fly";
+   b.timer=randNature(5,11);
+  }
+
+  if(b.state==="fly"){
+   const dx=b.target.x-b.root.position.x;
+   const dy=b.target.y-b.root.position.y;
+   const dz=b.target.z-b.root.position.z;
+   const distance=Math.hypot(dx,dy,dz);
+   const step=Math.min(distance,b.speed*dt);
+
+   if(distance>.12){
+    b.root.position.x+=dx/distance*step;
+    b.root.position.y+=dy/distance*step;
+    b.root.position.z+=dz/distance*step;
+    b.root.rotation.y=Math.atan2(dx,dz);
+   }else{
+    b.root.position.copy(b.target);
+    b.state=b.landType==="tree"?"tree":"ground";
+    b.timer=randNature(4,12);
+   }
+  }
+
+  const flying=b.state==="fly";
+  const flap=Math.sin(b.phase*15);
+  b.wings.forEach(w=>{
+   w.pivot.rotation.z=w.side*(flying?flap*.85:0);
+  });
+
+  if(flying)b.root.position.y+=Math.sin(b.phase*4)*dt*.09;
+ });
 }
 function randNature(a,b){return a+Math.random()*(b-a)}
 
@@ -1722,14 +2073,13 @@ function makeHero(x,shirt,skin,hair,style="boy"){
   const o=new THREE.Mesh(g,toon(c));
   o.position.set(x,y,z);
   o.castShadow=true;
-  o.receiveShadow=true;
-  o.frustumCulled=false;
+  o.receiveShadow=false;
   if(tag)o.userData.part=tag;
   p.add(o);
   return o;
  }
  function ball(p,x,y,z,sx,sy,sz,c,tag=""){
-  const o=part(p,new THREE.SphereGeometry(1,32,24),c,x,y,z,tag);
+  const o=part(p,new THREE.SphereGeometry(1,48,36),c,x,y,z,tag);
   o.scale.set(sx,sy,sz);
   return o;
  }
@@ -2359,7 +2709,7 @@ function decorateCharacter(h,name){
   o.position.set(x,y,z);
   o.scale.set(sx,sy,sz);
   o.castShadow=true;
-  o.receiveShadow=true;
+  o.receiveShadow=false;
   b.add(o);
   return o;
  }
@@ -4106,8 +4456,9 @@ function captureCharacterFaceBases(h){
  });
 }
 
-function init(){scene=new THREE.Scene();scene.background=new THREE.Color("#94c9ee");scene.fog=new THREE.Fog("#94c9ee",450,1000);camera=new THREE.PerspectiveCamera(46,16/9,.1,1100);camera.position.set(460,390,540);renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio||1,window.matchMedia("(max-width: 768px)").matches?1:1.25));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;stage.appendChild(renderer.domElement);const hemiLight=new THREE.HemisphereLight("#eaf7ff","#68794c",2.0);scene.add(hemiLight);scene.userData.hemiLight=hemiLight;const sun=new THREE.DirectionalLight("#fff0d5",2.6);scene.userData.sunLight=sun;sun.position.set(-22,32,16);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-220;sun.shadow.camera.right=220;sun.shadow.camera.top=220;sun.shadow.camera.bottom=-220;scene.add(sun);applySunTime(Number($("sunTime").value));
-scene.userData.worlds={village:buildWorld("village"),city:buildWorld("city"),beach:buildWorld("beach")};scene.userData.worlds.city.visible=false;scene.userData.worlds.beach.visible=false;heroes=[
+function init(){scene=new THREE.Scene();scene.background=new THREE.Color("#94c9ee");scene.fog=new THREE.Fog("#94c9ee",450,1000);camera=new THREE.PerspectiveCamera(46,16/9,.1,1100);camera.position.set(460,390,540);renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio||1,window.matchMedia("(max-width: 768px)").matches?1.15:1.25));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;stage.appendChild(renderer.domElement);const hemiLight=new THREE.HemisphereLight("#eaf7ff","#68794c",2.0);scene.add(hemiLight);scene.userData.hemiLight=hemiLight;const sun=new THREE.DirectionalLight("#fff0d5",2.6);scene.userData.sunLight=sun;sun.position.set(-22,32,16);sun.castShadow=true;sun.shadow.mapSize.set(window.matchMedia("(max-width: 768px)").matches?512:1024,window.matchMedia("(max-width: 768px)").matches?512:1024);sun.shadow.camera.left=-220;sun.shadow.camera.right=220;sun.shadow.camera.top=220;sun.shadow.camera.bottom=-220;scene.add(sun);applySunTime(Number($("sunTime").value));
+scene.userData.worlds={village:buildWorld("village"),city:buildWorld("city"),beach:buildWorld("beach")};
+createSkySystem();applySunTime(Number($("sunTime").value));scene.userData.worlds.city.visible=false;scene.userData.worlds.beach.visible=false;heroes=[
 makeHero(-3.0,"#ff9b62","#f3c5a4","#593b35","boy"),
 makeHero(-1.0,"#82b9f2","#e9b99a","#49352b","boy"),
 makeHero(1.0,"#f28eb5","#f5c9b5","#57364b","girl"),
@@ -4182,7 +4533,6 @@ heroes.forEach(h=>{
 
 heroes.forEach(h=>{
  h.root.traverse(o=>{
-  if(o.isMesh)o.frustumCulled=false;
  });
  h.onMap=false;
  h.root.visible=false;
@@ -4707,7 +5057,7 @@ function setupJoystick(){
 }
 
 let natureUpdateAccumulator=0;
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),now=performance.now();if(importedMixer&&importedActive)importedMixer.update(dt);
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),now=performance.now();updateSkyClouds(dt,now);if(importedMixer&&importedActive)importedMixer.update(dt);
 if((Math.abs(joystickX)>.08||Math.abs(joystickY)>.08)&&selected>=0&&heroes[selected]?.onMap){
  continuousMove=false;
  const h=heroes[selected];
@@ -4723,7 +5073,7 @@ if(continuousMove&&selected>=0&&heroes[selected]?.onMap){
  h.root.position.x=THREE.MathUtils.clamp(h.root.position.x+Math.sin(h.root.rotation.y)*speed*dt,-WORLD_LIMIT,WORLD_LIMIT);
  h.root.position.z=THREE.MathUtils.clamp(h.root.position.z+Math.cos(h.root.rotation.y)*speed*dt,-WORLD_LIMIT,WORLD_LIMIT);
 }
-heroes.forEach((h,i)=>{if(!h.onMap||!h.root.visible)return;h.t+=dt;const t=h.t;if(auto&&i===selected&&h.onMap){h.action="walk";h.root.position.x=Math.sin(t*.45+i*Math.PI)*8+(i?3:-3);h.root.position.z=Math.cos(t*.45+i*Math.PI)*7}
+heroes.forEach((h,i)=>{if(!h.onMap||!h.root.visible)return;h.t+=dt;const t=h.t;if(false&&auto&&i===selected&&h.onMap){h.action="walk";h.root.position.x=Math.sin(t*.45+i*Math.PI)*8+(i?3:-3);h.root.position.z=Math.cos(t*.45+i*Math.PI)*7}
 h.legs.forEach(l=>l.rotation.set(0,0,0));
 h.knees.forEach(l=>l.rotation.set(0,0,0));
 h.ankles.forEach(l=>l.rotation.set(0,0,0));
@@ -4737,14 +5087,14 @@ h.actionProps.cup.visible=h.action==="drink";
 h.actionProps.book.visible=h.action==="hold";
 
 // Natural independent blinking for every character.
-const blinkInterval=2.7+(i%5)*.48;
-const blinkPhase=(t+i*.47)%blinkInterval;
-const blink=blinkPhase<.18?Math.sin(Math.PI*blinkPhase/.18):0;
+const blinkInterval=0;
+const blinkPhase=0;
+const blink=0;
 h.lids.forEach(l=>l.scale.y=.192*blink);
 
 // Subtle eye tracking and pupil movement.
-const gazeX=Math.sin(t*.65+i*1.7)*.018;
-const gazeY=Math.cos(t*.43+i)*.009;
+const gazeX=0;
+const gazeY=0;
 h.eyes.forEach((o,j)=>{
  const base=o.userData.faceBasePosition;
  if(base)o.position.set(base.x+gazeX,base.y+gazeY,base.z);
@@ -4863,7 +5213,7 @@ else if(h.action==="hold"){
  h.wrists[1].rotation.x=.08;
 }
 else if(h.action==="spin"){h.root.rotation.y=t*5;h.arms.forEach((a,j)=>a.rotation.z=(j?1:-1)*.9)}
-if(h.action==="idle"){
+if(false&&h.action==="idle"){
  // Soft breathing with a relaxed upper-body sway.
  const idlePhase=t*1.35+i*1.17;
  h.body.position.y=1.1+Math.sin(t*1.8+i)*.012;
@@ -4878,30 +5228,160 @@ if(h.action==="idle"){
  });
 }
 if(h.talkUntil>now)h.mouth.scale.y=.035});natureUpdateAccumulator+=dt;if(natureUpdateAccumulator>=1/30){updateVillageNature(natureUpdateAccumulator,now);natureUpdateAccumulator=0}if(follow&&selected>=0&&heroes[selected]?.onMap){const p=heroes[selected].root.position,k=1-Math.exp(-3*dt);const desired=p.clone().add(followOffset.clone().multiplyScalar(farFollow?1.8:1));camera.position.lerp(desired,k);camera.lookAt(p.x,p.y+4,p.z)}renderer.render(scene,camera)}
+
+function createSkySystem(){
+ const skyGroup=new THREE.Group();
+ skyGroup.name="animated-sky-system";
+ scene.add(skyGroup);
+
+ const sunMaterial=new THREE.MeshBasicMaterial({
+  color:"#fff1a6",
+  toneMapped:false
+ });
+ const sunVisual=new THREE.Mesh(
+  new THREE.SphereGeometry(7,32,24),
+  sunMaterial
+ );
+ sunVisual.name="visible-cartoon-sun";
+ sunVisual.renderOrder=2;
+ skyGroup.add(sunVisual);
+
+ const clouds=[];
+ const cloudColors=["#ffffff","#f4f7fa","#e8eef5"];
+
+ for(let i=0;i<13;i++){
+  const cloud=new THREE.Group();
+  const material=new THREE.MeshStandardMaterial({
+   color:cloudColors[i%cloudColors.length],
+   roughness:1,
+   metalness:0
+  });
+
+  const puffCount=5+Math.floor(Math.random()*3);
+  for(let j=0;j<puffCount;j++){
+   const puff=new THREE.Mesh(
+    new THREE.SphereGeometry(1,14,10),
+    material
+   );
+   const angle=(j/puffCount)*Math.PI*2;
+   puff.position.set(
+    Math.cos(angle)*2.8,
+    Math.sin(angle)*.65,
+    Math.sin(angle)*1.8
+   );
+   const scale=.8+Math.random()*.8;
+   puff.scale.set(scale,scale*.65,scale*.8);
+   puff.castShadow=false;
+   puff.receiveShadow=false;
+   cloud.add(puff);
+  }
+
+  const size=.8+Math.random()*.9;
+  cloud.scale.set(size,size,size);
+  cloud.position.set(
+   -170+Math.random()*340,
+   58+Math.random()*35,
+   -145+Math.random()*290
+  );
+  cloud.userData.speed=2+Math.random()*5;
+  cloud.userData.material=material;
+  cloud.userData.phase=Math.random()*Math.PI*2;
+  skyGroup.add(cloud);
+  clouds.push(cloud);
+ }
+
+ scene.userData.skySystem={
+  group:skyGroup,
+  sunVisual,
+  clouds
+ };
+}
+
+function updateSkyClouds(dt,now){
+ const sky=scene.userData.skySystem;
+ if(!sky)return;
+
+ sky.clouds.forEach((cloud,i)=>{
+  cloud.position.x+=cloud.userData.speed*dt;
+  cloud.position.z+=Math.sin(now*.00012+cloud.userData.phase)*.35*dt;
+  cloud.position.y+=Math.sin(now*.0003+cloud.userData.phase)*.12*dt;
+
+  if(cloud.position.x>185){
+   cloud.position.x=-185;
+   cloud.position.z=-145+Math.random()*290;
+  }
+ });
+}
+
+
 function applySunTime(value){
  const level=THREE.MathUtils.clamp(value,0,100)/100;
- const sun=scene.userData.sunLight,hemi=scene.userData.hemiLight;
+ const sun=scene.userData.sunLight;
+ const hemi=scene.userData.hemiLight;
  if(!sun||!hemi)return;
- const night=new THREE.Color("#101b35");
- const sunset=new THREE.Color("#e99b70");
- const day=new THREE.Color("#94c9ee");
- const sky=level<.5?night.clone().lerp(sunset,level*2):sunset.clone().lerp(day,(level-.5)*2);
- const fogNight=new THREE.Color("#263047");
- const fogSunset=new THREE.Color("#d99b7b");
- const fogDay=new THREE.Color("#94c9ee");
- const fog=level<.5?fogNight.lerp(fogSunset,level*2):fogSunset.lerp(fogDay,(level-.5)*2);
- scene.background.copy(sky);
- if(scene.fog)scene.fog.color.copy(fog);
- sun.intensity=.06+2.54*level;
- sun.position.set(-22,-8+40*level,16);
- sun.color.set(level<.5?"#ffd0a0":"#fff0d5");
- hemi.intensity=.25+1.75*level;
- hemi.color.set(level<.35?"#8290b8":"#eaf7ff");
- hemi.groundColor.set(level<.35?"#30364b":"#68794c");
 
- // Warm streetlights fade in naturally as the village gets dark.
+ // One complete sun journey:
+ // Night -> sunrise on east -> daytime -> sunset on west -> night.
+ const angle=-Math.PI/2+level*Math.PI*2;
+ const elevation=Math.sin(angle);
+ const eastWest=Math.cos(angle);
+
+ const sunX=eastWest*125;
+ const sunY=12+elevation*78;
+ const sunZ=-37;
+
+ sun.position.set(sunX,sunY,sunZ);
+ sun.target.position.set(0,0,0);
+ if(!sun.target.parent)scene.add(sun.target);
+ sun.target.updateMatrixWorld();
+
+ const daylight=THREE.MathUtils.smoothstep(elevation,-.12,.28);
+ const horizon=1-THREE.MathUtils.smoothstep(Math.abs(elevation),.05,.65);
+
+ const night=new THREE.Color("#101b35");
+ const dawn=new THREE.Color("#e99b70");
+ const day=new THREE.Color("#94c9ee");
+ const skyColor=night.clone().lerp(dawn,THREE.MathUtils.clamp((elevation+.15)*1.7,0,1));
+ skyColor.lerp(day,daylight*.85);
+
+ scene.background.copy(skyColor);
+
+ if(scene.fog){
+  const fogColor=new THREE.Color("#263047").lerp(
+   new THREE.Color("#d99b7b"),daylight
+  ).lerp(day,daylight*.65);
+  scene.fog.color.copy(fogColor);
+ }
+
+ sun.intensity=.04+2.65*daylight;
+ sun.color.set(
+  horizon>.35 ? "#ffbd83" : "#fff0d5"
+ );
+ sun.castShadow=true;
+
+ hemi.intensity=.22+1.8*daylight;
+ hemi.color.set(daylight<.2?"#8290b8":"#eaf7ff");
+ hemi.groundColor.set(daylight<.2?"#30364b":"#68794c");
+
+ const sky=scene.userData.skySystem;
+ if(sky){
+  sky.sunVisual.position.set(sunX,sunY,sunZ);
+  sky.sunVisual.visible=elevation>-.12;
+  sky.sunVisual.material.color.set(
+   horizon>.35?"#ffb56f":"#fff1a6"
+  );
+
+  sky.clouds.forEach(cloud=>{
+   const cloudColor=new THREE.Color("#ffffff");
+   cloudColor.lerp(new THREE.Color("#e7a58a"),horizon*.65);
+   cloudColor.lerp(new THREE.Color("#59647e"),1-daylight);
+   cloud.userData.material.color.copy(cloudColor);
+  });
+ }
+
+ // Existing village lamps follow the same day/night value.
  const village=scene.userData.worlds?.village;
- const nightFactor=THREE.MathUtils.clamp((.48-level)/.48,0,1);
+ const nightFactor=1-daylight;
  (village?.userData?.villageLamps||[]).forEach(({light,glow})=>{
   light.intensity=nightFactor*1.25;
   if(glow.material?.emissive){
@@ -4910,8 +5390,15 @@ function applySunTime(value){
  });
 
  const label=$("sunTimeLabel");
- if(label)label.textContent=level<.18?"Night":level<.42?"Late evening":level<.62?"Sunset":level<.85?"Morning":"Day";
+ if(label){
+  label.textContent=
+   level<.12||level>.88?"Night":
+   level<.34?"Sunrise":
+   level<.66?"Day":
+   "Sunset";
+ }
 }
+
 function setWorld(w){world=w;Object.entries(scene.userData.worlds).forEach(([k,g])=>g.visible=k===w);scene.background.set(w==="beach"?"#8bd5ed":"#94c9ee");applySunTime(Number($("sunTime").value));$("worldLabel").textContent=({village:"🌳 Story Village",city:"🏙️ Cartoon City",beach:"🏖️ Sunny Beach"})[w];document.querySelectorAll("[data-world]").forEach(b=>b.classList.toggle("active",b.dataset.world===w));camera.position.set(w==="village"?460:108,w==="village"?390:78,w==="village"?540:150);camera.lookAt(0,0,0)}
 function applyLook(){const h=heroes[selected],shirt=$("shirt").value,skin=$("skin").value,hair=$("hair").value;h.body.traverse(o=>{if(o.isMesh&&o.userData.part==="shirt")o.material.color.set(shirt);if(o.isMesh&&o.userData.part==="skin")o.material.color.set(skin);if(o.isMesh&&o.userData.part==="hair")o.material.color.set(hair)});h.head.material.color.set(skin);h.base={shirt,skin,hair};msg("Character appearance updated.")}
 function startRecording(){if(!renderer.domElement.captureStream||!window.MediaRecorder){msg("Recording supported nahi hai. Latest Chrome try karo.");return}try{const width=Number($("recordQuality").value),height=Math.round(width*9/16);recording=true;renderer.setPixelRatio(1);renderer.setSize(width,height,false);camera.aspect=16/9;camera.updateProjectionMatrix();const stream=renderer.domElement.captureStream(30);recStream=stream;const mime=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:width>=1920?12000000:width>=1280?8000000:5000000}:undefined);chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType||"video/webm"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`cartoon-studio-${width}x${height}.webm`;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);recStream?.getTracks().forEach(t=>t.stop());recording=false;renderer.setPixelRatio(Math.min(devicePixelRatio||1,window.matchMedia("(max-width: 768px)").matches?1:1.25));resize();msg("16:9 video saved. Check your Downloads folder.")};recorder.start(1000);let start=Date.now();$("record").disabled=true;$("stopRecord").disabled=false;timer=setInterval(()=>{let s=Math.floor((Date.now()-start)/1000);$("timer").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")},500);msg(`Recording ${width}x${height} at 30 FPS…`)}catch(e){recording=false;resize();msg("Recording error: "+e.message)}}

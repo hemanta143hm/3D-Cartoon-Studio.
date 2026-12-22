@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<title>3D Cartoon Studio V8 Cute Anime</title>
+<link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+<main class="app">
+  <header class="topbar">
+    <div><p class="eyebrow">CREATE • DIRECT • ANIMATE • RECORD</p><h1>🎬 3D Cartoon Studio <span>V8 Anime</span></h1></div>
+    <div class="status" id="status">Loading 3D studio…</div>
+  </header>
+  <section class="workspace">
+    <div class="stage-column">
+      <div class="stage-frame">
+        <div id="stage" class="stage">
+          <div class="hud"><span id="worldLabel">🌳 Story Village</span><span id="cameraLabel">🎥 Camera 1</span></div>
+          <div id="loading" class="loading">Preparing your cartoon world…</div>
+        </div>
+      </div>
+      <div class="record-tools"><span id="timer">00:00</span>
+        <select id="recordQuality" aria-label="Recording quality"><option value="1920">1080p</option><option value="1280" selected>720p</option><option value="854">480p</option></select>
+        <button id="record" class="record">● Record</button><button id="stopRecord" disabled>■ Stop & Save</button>
+      </div>
+      <p class="help">Drag to rotate • Scroll / pinch to zoom • Tap a character to select • Video is always 16:9</p>
+    </div>
+    <aside class="controls">
+      <section class="panel"><h2>🌍 World & Camera</h2>
+        <div class="row"><button data-world="village" class="active">🌳 Village</button><button data-world="city">🏙️ City</button><button data-world="beach">🏖️ Beach</button></div>
+        <div class="row"><button id="resetCamera">↻ Reset</button><button id="follow">👁 Follow: Off</button><button id="movie">🎥 Cinematic</button></div>
+        <div class="row"><button id="zoomIn">＋ Zoom in</button><button id="zoomOut">－ Zoom out</button></div>
+      </section>
+      <section class="panel"><h2>🧍 Characters</h2>
+
+        <h3>📦 Character Store</h3>
+        <p>Store se character ko map mein add karo.</p>
+        <div class="row character-grid" id="characterStore">
+          <button class="hero" data-hero="0">🧢 Boy 1 ＋ Add</button>
+          <button class="hero" data-hero="1">🧒 Boy 2 ＋ Add</button>
+          <button class="hero" data-hero="2">🎀 Girl 1 ＋ Add</button>
+          <button class="hero" data-hero="3">🌸 Girl 2 ＋ Add</button>
+          <button class="hero" data-hero="4">⚔️ Arjun ＋ Add</button>
+          <button class="hero" data-hero="5">💙 Anaya ＋ Add</button>
+          <button class="hero" data-hero="6">🤓 Rohan ＋ Add</button>
+          <button class="hero" data-hero="7">🌟 Kiara ＋ Add</button>
+          <button class="hero" data-hero="8">😈 Zayan ＋ Add</button>
+          <button class="hero" data-hero="9">🧚 Luma ＋ Add</button>
+          <button class="hero" data-hero="10">👴 Dadaji ＋ Add</button>
+          <button class="hero" data-hero="11">👩 Mother ＋ Add</button>
+          <button class="hero" data-hero="12">👨 Father ＋ Add</button>
+          <button class="hero" data-hero="13">🧒 Chotu ＋ Add</button>
+          <button class="hero" data-hero="14">🎒 Nisha ＋ Add</button>
+          <button class="hero" data-hero="15">🎒 Dev ＋ Add</button>
+          <button class="hero" data-hero="16">🩺 Dr Tara ＋ Add</button>
+          <button class="hero" data-hero="17">👮 Veer ＋ Add</button>
+          <button class="hero" data-hero="18">👑 King Rey ＋ Add</button>
+          <button class="hero" data-hero="19">👸 Queen Mira ＋ Add</button>
+          <button class="hero" data-hero="20">🤖 Robo ＋ Add</button>
+          <button class="hero" data-hero="21">🥷 Kaito ＋ Add</button>
+          <button class="hero" data-hero="22">🛡️ Aira ＋ Add</button>
+          <button class="hero" data-hero="23">🦊 Fufu ＋ Add</button>
+        </div>
+        <h3>🗺️ Characters on Map</h3>
+        <p>Map mein aaye character ko select karke control karo.</p>
+        <div id="mapCharacters" class="map-character-list">
+          <p>No characters on map.</p>
+        </div>
+
+        <h3>Actions</h3><div class="action-grid">
+          <button data-action="idle">⏹ Stop</button><button data-action="walk">🚶 Walk</button><button data-action="run">🏃 Run</button>
+          <button data-action="dance">💃 Dance</button><button data-action="jump">⬆️ Jump</button><button data-action="wave">👋 Wave</button>
+          <button data-action="talk">🗣️ Talk</button><button data-action="laugh">😂 Laugh</button><button data-action="clap">👏 Clap</button>
+          <button data-action="cheer">🙌 Cheer</button><button data-action="bow">🙇 Bow</button><button data-action="think">🤔 Think</button>
+          <button data-action="sneak">🥷 Sneak</button><button data-action="sleep">😴 Sleep</button><button data-action="spin">🌀 Spin</button>
+        </div>
+        <h3>Move character</h3><div class="move-pad"><button data-move="forward">⬆️</button><button data-move="left">⬅️</button><button data-move="back">⬇️</button><button data-move="right">➡️</button></div>
+      </section>
+      <section class="panel"><h2>🎨 Character Studio</h2>
+        <div style="padding:12px;border:1px solid #456080;border-radius:12px;margin-bottom:12px">
+          <h3>✨ Import Anime Human Character</h3>
+          <p>Apna rigged 3D GLB/GLTF character upload karo.</p>
+          <input id="characterFile" type="file" accept=".glb,.gltf" hidden>
+          <button id="importCharacter" class="wide">📂 Import 3D Character</button>
+          <p id="modelStatus" class="message">No external character loaded.</p>
+
+          <div style="padding:12px;border:1px solid #456080;border-radius:12px;margin:12px 0">
+            <h3>Google Drive Character Library</h3>
+            <p>Save and reuse your GLB / GLTF characters.</p>
+            <div class="row">
+              <button id="driveConnect">Connect Google Drive</button>
+              <button id="driveUpload" disabled>Save Character</button>
+            </div>
+            <div class="row">
+              <button id="driveRefresh" disabled>Refresh Library</button>
+              <button id="driveLoad" disabled>Load Selected</button>
+              <button id="driveDelete" disabled>Delete</button>
+            </div>
+            <select id="driveCharacters" style="width:100%;margin-top:8px">
+              <option value="">Connect Google Drive first</option>
+            </select>
+            <p id="driveStatus">Google Drive not connected.</p>
+          </div>
+
+          <p>Note: Walking, dancing, clapping jaise actions ke liye model ke andar animation clips hone chahiye.</p>
+        </div>
+        <label>Shirt colour <input id="shirt" type="color" value="#e78339"></label>
+        <label>Skin tone <input id="skin" type="color" value="#e8ad82"></label>
+        <label>Hair colour <input id="hair" type="color" value="#493124"></label>
+        <button id="applyLook" class="wide">Apply to selected hero</button>
+        <h3>Emotion</h3><div class="row"><button data-emotion="happy">😊 Happy</button><button data-emotion="sad">😢 Sad</button><button data-emotion="angry">😠 Angry</button><button data-emotion="surprised">😲 Wow</button></div>
+      </section>
+      <section class="panel"><h2>🎭 Dialogue & Story</h2>
+        <textarea id="dialogue" rows="2">Namaste dost! Aaj hum ek naya adventure karenge!</textarea>
+        <div class="row"><button id="speak">🗨️ Speak + Lip Sync</button><button id="voice">🔊 Voice: On</button></div>
+        <div class="row"><button id="conversation">💬 Duo conversation</button><button id="auto">▶ Auto walk: Off</button></div>
+        <p class="message" id="message">Ready. Select a character and create your scene.</p>
+      </section>
+    </aside>
+  </section>
+  <footer>Three.js • Procedural 3D cartoon world • 16:9 recording • Original characters</footer>
+</main>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+  }
+}
+</script>
+<script type="module" src="./js/main.js"></script>
+</body></html>

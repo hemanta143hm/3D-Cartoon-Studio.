@@ -1,0 +1,464 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;--panel:#142238;--panel2:#203653;--line:#38516f;--text:#f2f7ff;--muted:#adbed5;--accent:#8cc7ff}
+html,body{margin:0;width:100%;min-height:100%;background:#08111f;color:var(--text);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{min-height:100dvh}.app{min-height:100dvh;max-width:1600px;margin:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:10px}.eyebrow{font-size:9px;letter-spacing:.16em;color:var(--muted);margin:0 0 2px}
+h1{font-size:clamp(18px,3vw,28px);margin:0}h1 span{font-size:.55em;background:#23466e;padding:3px 8px;border-radius:8px}
+.status{font-size:11px;color:#bde2c8;background:#153425;border:1px solid #285b3c;padding:6px 9px;border-radius:20px}
+.workspace{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(310px,.8fr);gap:13px;align-items:start}
+.stage-column{min-width:0}.stage-frame{width:100%;aspect-ratio:16/9;max-height:calc(100dvh - 130px);border-radius:17px;overflow:hidden;border:1px solid #3b5576;background:#88bfe2;box-shadow:0 14px 40px #0005}
+.stage{width:100%;height:100%;position:relative;overflow:hidden}.stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.hud{position:absolute;z-index:2;top:9px;left:9px;right:9px;display:flex;justify-content:space-between;pointer-events:none}.hud span,.record-tools span{font-size:11px;background:#10243ddd;border:1px solid #ffffff30;padding:6px 9px;border-radius:8px}
+.record-tools{position:relative;z-index:5;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;width:100%;margin-top:8px;padding:9px;background:#142238;border:1px solid #38516f;border-radius:12px;box-shadow:0 5px 16px #0004}.record-tools button,.record-tools select{padding:8px 12px;font-size:12px;min-height:38px}.record{background:#a51f36!important}
+.loading{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:linear-gradient(#85c5ef,#d3e9f8 65%,#7eb568 65%);color:#18324a;font-weight:750}
+.help,footer{color:var(--muted);font-size:11px;margin:6px 2px}.controls{display:grid;gap:9px;align-content:start;min-width:0}
+.panel{background:linear-gradient(145deg,var(--panel),#101b2c);border:1px solid var(--line);border-radius:13px;padding:11px}
+.panel h2{font-size:14px;margin:0 0 8px}.panel h3{font-size:11px;color:var(--muted);margin:11px 0 7px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.row button{flex:1;min-width:65px}
+.action-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.move-pad{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+button,select{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:10px;padding:8px 7px;font:700 11px system-ui;min-height:36px;cursor:pointer}
+button:active{transform:scale(.97)}button.active{background:#1c4773;border-color:var(--accent)}button:disabled{opacity:.45}
+label{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:11px;margin:6px 0}input[type=color]{width:54px;height:28px;border:0;background:none}
+textarea{width:100%;resize:vertical;background:#0d1726;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:9px}
+.message{font-size:11px;color:#c7e2ff;background:#0d1a2a;border-radius:8px;padding:8px;min-height:32px}
+footer{text-align:center}
+@media(max-width:850px){.app{padding:7px;gap:7px}.workspace{display:flex;flex-direction:column;gap:7px}.stage-column{width:100%}.stage-frame{max-height:none}.controls{width:100%;grid-template-columns:1fr}.panel{padding:9px}.record-tools{position:relative;top:auto;right:auto;gap:6px;margin-top:7px;padding:7px}.record-tools button,.record-tools select{min-height:36px;padding:7px 9px;font-size:11px}.hud{top:6px;left:6px;right:6px}.hud span{font-size:10px;padding:5px 7px}button{padding:7px 5px;font-size:10px}.help{font-size:10px}footer{padding-bottom:8px}}
+
+/* V6.1 mobile sticky preview patch */
+@media(max-width:850px){
+  .stage-column{
+    position:sticky;
+    top:env(safe-area-inset-top,0px);
+    z-index:30;
+    width:100%;
+    background:#08111f;
+    padding:5px 0 4px;
+    box-shadow:0 8px 18px #0008;
+  }
+  .stage-frame{width:100%;aspect-ratio:16/9;}
+  .record-tools{max-width:calc(100% - 12px);}
+}
+
+/* V11: Mobile recording controls above full 3D preview */
+.stage-column{
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+}
+
+.record-tools{
+  order:0;
+  position:relative !important;
+  inset:auto !important;
+  width:100%;
+  max-width:100%;
+  margin:0 0 8px;
+  padding:8px;
+  display:flex;
+  flex-wrap:nowrap;
+  justify-content:center;
+  align-items:center;
+  gap:7px;
+  background:#142238;
+  border:1px solid #38516f;
+  border-radius:12px;
+}
+
+.stage-frame{
+  order:1;
+  width:100%;
+  aspect-ratio:16/9;
+}
+
+.help{order:2}
+
+@media(max-width:850px){
+  .stage-column{
+    position:relative !important;
+    top:auto !important;
+    z-index:1;
+    padding:0;
+    box-shadow:none;
+    background:transparent;
+  }
+
+  .record-tools{
+    position:relative !important;
+    top:auto !important;
+    right:auto !important;
+    width:100%;
+    max-width:100%;
+    margin:0 0 7px;
+    gap:5px;
+    padding:6px;
+  }
+
+  .record-tools button,
+  .record-tools select{
+    min-height:36px;
+    padding:6px 8px;
+    font-size:11px;
+  }
+
+  .stage-frame{
+    max-height:calc(100dvh - 190px);
+    aspect-ratio:16/9;
+  }
+}
+
+/* V15 - Responsive 24 character selection grid */
+.character-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px !important;
+  align-items: stretch;
+}
+
+.character-grid .hero {
+  min-width: 0;
+  width: 100%;
+  padding: 10px 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.character-grid .hero.active {
+  outline: 2px solid #8b9cff;
+  transform: scale(1.02);
+}
+
+@media (min-width: 600px) {
+  .character-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+
+/* Character Store and Map roster */
+.map-character-list{
+ display:grid;
+ grid-template-columns:1fr;
+ gap:7px;
+ margin:10px 0 16px;
+}
+.map-character-row{
+ display:flex;
+ gap:7px;
+ align-items:center;
+}
+.map-character-row .map-hero{
+ flex:1;
+ text-align:left;
+ background:#253b56;
+ color:#fff;
+ border:1px solid #526d8b;
+ padding:10px;
+ border-radius:9px;
+}
+.map-character-row .map-hero.active{
+ background:#176b8b;
+ border-color:#72d8ff;
+}
+.map-character-row .remove-map-hero{
+ width:40px;
+ min-width:40px;
+ padding:9px;
+ background:#713b48;
+ color:white;
+ border:0;
+ border-radius:9px;
+}
+#characterStore .hero.on-map{
+ border-color:#48b994;
+ opacity:.9;
+}
+
+/* V16 - Compact Studio Dashboard */
+
+/* Character store: compact scrollable grid */
+#characterStore{
+  display:grid !important;
+  grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  gap:5px !important;
+  max-height:190px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:4px;
+  background:#0b1728;
+  border:1px solid #304967;
+  border-radius:10px;
+}
+
+#characterStore .hero{
+  min-width:0;
+  min-height:38px;
+  padding:6px 3px;
+  font-size:10px;
+  line-height:1.2;
+  overflow-wrap:anywhere;
+}
+
+/* All existing actions stay visible in compact grid */
+.action-grid{
+  grid-template-columns:repeat(5,minmax(0,1fr)) !important;
+  gap:5px !important;
+}
+
+.action-grid button{
+  min-width:0;
+  min-height:39px;
+  padding:5px 2px;
+  font-size:10px;
+  white-space:normal;
+}
+
+/* Compact map roster */
+.map-character-list{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:5px;
+  margin:6px 0 10px;
+}
+
+.map-character-row{
+  min-width:0;
+  gap:4px;
+}
+
+.map-character-row .map-hero{
+  min-width:0;
+  padding:7px 5px;
+  font-size:10px;
+  overflow-wrap:anywhere;
+}
+
+.map-character-row .remove-map-hero{
+  width:32px;
+  min-width:32px;
+  min-height:34px;
+  padding:5px;
+}
+
+/* Compact headings and spacing */
+.panel h3{
+  margin:8px 0 5px;
+}
+
+.panel > p{
+  margin:4px 0;
+  font-size:10px;
+}
+
+.panel{
+  min-width:0;
+}
+
+/* Mobile dashboard arrangement */
+@media(max-width:850px){
+  .controls{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:7px;
+    align-items:start;
+  }
+
+  /* Character panel gets full width */
+  .controls > .panel:nth-child(2){
+    grid-column:1/-1;
+  }
+
+  .controls > .panel{
+    min-width:0;
+    padding:8px;
+  }
+
+  #characterStore{
+    grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+    max-height:145px;
+  }
+
+  .action-grid{
+    grid-template-columns:repeat(5,minmax(0,1fr)) !important;
+  }
+
+  .map-character-list{
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+
+  .panel .row button{
+    min-width:0;
+  }
+
+  .stage-frame{
+    max-height:calc(100dvh - 170px);
+  }
+}
+
+/* Very narrow phones */
+@media(max-width:380px){
+  .controls{
+    grid-template-columns:1fr;
+  }
+
+  .controls > .panel:nth-child(2){
+    grid-column:1;
+  }
+
+  #characterStore{
+    grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  }
+
+  .map-character-list{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}
+
+
+/* V17 - Free Fire style movement and action dock */
+.game-control-dock{
+ display:grid;
+ grid-template-columns:150px minmax(0,1fr);
+ gap:12px;
+ align-items:center;
+ padding:12px;
+ margin-top:8px;
+ background:linear-gradient(145deg,#142238,#0d192a);
+ border:1px solid #38516f;
+ border-radius:15px;
+}
+.game-control-dock h3{
+ margin:0 0 10px;
+ color:#c8d9ee;
+ font-size:12px;
+}
+.joystick-panel{
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ gap:8px;
+}
+.joystick-base{
+ width:122px;
+ height:122px;
+ position:relative;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ border:2px solid #7299c2;
+ border-radius:50%;
+ background:radial-gradient(circle,#314e70,#172a42);
+ touch-action:none;
+ user-select:none;
+ box-shadow:inset 0 0 18px #0008,0 4px 14px #0005;
+}
+.joystick-directions{
+ position:absolute;
+ color:#a9c6e7;
+ font-size:28px;
+ opacity:.55;
+ pointer-events:none;
+}
+.joystick-knob{
+ width:48px;
+ height:48px;
+ position:absolute;
+ border:2px solid #c4e4ff;
+ border-radius:50%;
+ background:linear-gradient(145deg,#a9d8ff,#3976aa);
+ box-shadow:0 3px 12px #0008;
+ pointer-events:none;
+}
+.joystick-run{
+ width:100%;
+ min-height:34px;
+ font-size:10px;
+}
+.game-actions{
+ min-width:0;
+}
+.game-actions .action-grid{
+ grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+ gap:6px;
+}
+.game-actions .action-grid button{
+ min-width:0;
+ min-height:39px;
+ padding:5px 2px;
+ font-size:10px;
+ white-space:normal;
+}
+@media(min-width:851px){
+ .game-control-dock{
+  grid-template-columns:160px minmax(0,1fr);
+ }
+ .game-actions .action-grid{
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+ }
+}
+@media(max-width:380px){
+ .game-control-dock{
+  grid-template-columns:112px minmax(0,1fr);
+  gap:7px;
+  padding:8px;
+ }
+ .joystick-base{width:104px;height:104px}
+ .joystick-knob{width:42px;height:42px}
+ .game-actions .action-grid{gap:4px}
+ .game-actions .action-grid button{font-size:9px;min-height:36px}
+}
+
+
+/* V18 - Preview first, controls below, reliable mobile joystick */
+@media (max-width: 850px) {
+  .workspace {
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .stage-column {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100%;
+  }
+
+  .stage-frame {
+    order: 0 !important;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    max-height: none !important;
+  }
+
+  .record-tools {
+    order: 1 !important;
+    margin: 8px 0 !important;
+  }
+
+  .help {
+    order: 2 !important;
+  }
+
+  .game-control-dock {
+    order: 3 !important;
+    grid-template-columns: minmax(105px, 0.75fr) minmax(0, 1.5fr);
+    align-items: center;
+    margin-top: 8px;
+  }
+
+  .joystick-base {
+    touch-action: none !important;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .joystick-run {
+    min-height: 42px;
+    touch-action: manipulation;
+  }
+
+  .controls {
+    order: 2;
+    width: 100%;
+  }
+}
