@@ -6,6 +6,32 @@
 <meta name="theme-color" content="#101827">
 <title>3D Cartoon Studio V8 Cute Anime</title>
 <link rel="stylesheet" href="./css/style.css?v=28">
+
+<style id="world-selector-visibility-fix">
+/* Keep all six world buttons visible on mobile and desktop */
+aside.controls > section.panel:first-child .world-selector {
+ display:grid!important;
+ grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ gap:8px!important;
+ width:100%!important;
+ overflow:visible!important;
+}
+aside.controls > section.panel:first-child .world-selector button[data-world] {
+ display:flex!important;
+ visibility:visible!important;
+ opacity:1!important;
+ position:relative!important;
+ width:100%!important;
+ min-width:0!important;
+ min-height:44px!important;
+ flex:none!important;
+ align-items:center!important;
+ justify-content:center!important;
+ white-space:normal!important;
+ padding:8px 4px!important;
+ font-size:12px!important;
+}
+</style>
 </head>
 <body>
 <main class="app">
@@ -97,7 +123,18 @@
 
     <aside class="controls">
       <section class="panel"><h2>🌍 World & Camera</h2>
-        <div class="row"><button data-world="village" class="active">🌳 Village</button><button data-world="city">🏙️ City</button><button data-world="beach">🏖️ Beach</button></div>
+        <div class="row world-selector"><button data-world="village" class="active">🌳 Village</button><button data-world="city">🏙️ City</button><button data-world="beach">🏖️ Beach</button><button data-world="horror">👻 Horror</button><button data-world="school">🏫 School</button><button data-world="market">🛍️ Market</button></div>
+        <div class="row" style="margin-top:8px">
+          <button id="horrorSoundToggle" type="button">🔇 Horror Sound: OFF</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button id="enterHorrorInterior" type="button">🚪 Enter Mansion</button>
+          <button id="exitHorrorInterior" type="button" hidden>↩ Exit Mansion</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button id="enterSchoolInterior" type="button" hidden>🏫 Enter School</button>
+          <button id="exitSchoolInterior" type="button" hidden>↩ Exit School</button>
+        </div>
         <div class="sun-control">
           <label for="sunTime"><span>☀ Sun</span><output id="sunTimeLabel">Day</output></label>
           <input id="sunTime" type="range" min="0" max="100" value="75" step="1">
