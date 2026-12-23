@@ -1830,7 +1830,7 @@ function villageRoad(root,points,width,color="#9b8b79"){
  }
 }
 
-function buildWorld(kind){const root=group(scene);root.name="world-"+kind;box(root,0,-.25,0,kind==="village"?220:120,.4,kind==="village"?220:120,kind==="beach"?"#e4c98c":"#83b965");
+function buildWorld(kind){const root=group(scene);root.name="world-"+kind;box(root,0,-.25,0,kind==="village"?220:120,.4,kind==="village"?220:120,kind==="horror"?"#171820":kind==="beach"?"#e4c98c":"#83b965");
 if(kind==="village"){
  // Actual tree branch locations are collected as village trees are created.
  root.userData.villageTreePerches=[];
@@ -2081,6 +2081,1439 @@ function createVillageExtraGardens(root){
 
 if(kind==="city"){box(root,0,.01,0,10,.08,120,"#555b63");for(let i=0;i<24;i++){let x=(i%6-2.5)*16,z=(Math.floor(i/6)-1.5)*28,h=7+(i%4)*3;box(root,x,h/2,z,7,h,7,["#b6c5d9","#d69c72","#9da9b6"][i%3]);for(let yy=2;yy<h;yy+=2)for(let xx of [-2,0,2])box(root,x+xx,yy,z+3.56,1,.9,.08,"#9fd7e8")}for(let i=0;i<8;i++)tree(root,-48+i*13,48,1.25)}
 if(kind==="beach"){box(root,0,-.02,-38,120,.08,35,"#45a6c8");for(let i=0;i<9;i++){tree(root,-48+i*12,10+(i%2)*10,1.4);box(root,-42+i*11,.1,30,4,.15,2,"#d9b77e")}for(let i=0;i<8;i++){const palm=group(root,-48+i*13,0, -5+i%3*6);cyl(palm,0,2,0,.12,.2,4,"#88603e");const leaf=mesh(palm,new THREE.ConeGeometry(.22,3,5),"#36824c",0,4,0);leaf.rotation.z=Math.PI/2}}
+
+
+if(kind==="school"){
+ // Separate school campus exterior.
+ const campus=group(root,0,0,0);
+ const wall="#f0dfbd",trim="#9b6845",roof="#45536c";
+ // Main three-storey school building.
+ box(campus,0,7,-10,42,14,28,wall);
+ box(campus,0,14.25,-10,43,.5,29,trim);
+ box(campus,0,15,-10,44,.9,30,roof);
+ // Left and right classroom wings.
+ box(campus,-25,5,-10,12,10,24,"#e8d5b4");
+ box(campus,25,5,-10,12,10,24,"#e8d5b4");
+ box(campus,-25,10.2,-10,13,.7,25,roof);
+ box(campus,25,10.2,-10,13,.7,25,roof);
+ // Central entrance tower and school sign.
+ box(campus,0,10,5,13,20,5,"#f5e7ce");
+ box(campus,0,20,5,14,1,6,roof);
+ box(campus,0,16,7.65,8,1.8,.25,"#34445c");
+ // Main entrance steps and columns.
+ box(campus,0,.3,7,13,.6,5,"#c5b9a8");
+ box(campus,0,.65,5,10,.35,2,"#ded3c1");
+ for(const x of [-5,5]){
+  box(campus,x,5.5,7,1,11,1,"#f8edda");
+ }
+ // Repeated large blue classroom windows.
+ for(const x of [-17,-11,-5,5,11,17]){
+  for(const y of [5,10]){
+   box(campus,x,y,4.15,3.1,2.8,.18,"#75b8d0");
+   box(campus,x,y,4.28,.16,3,.12,"#f7e8d0");
+   box(campus,x,y,4.28,3.1,.16,.12,"#f7e8d0");
+  }
+ }
+ for(const x of [-29,-25,25,29]){
+  for(const z of [-17,-10,-3]){
+   box(campus,x,5,z, .18,2.8,2.5,"#75b8d0");
+  }
+ }
+ // Courtyard, walkways and playground.
+ box(campus,0,.02,30,100,.12,48,"#79a95e");
+ box(campus,0,.12,20,12,.18,25,"#c9b99b");
+ box(campus,0,.13,40,42,.18,22,"#b7a98e");
+ // Basketball court.
+ box(campus,-29,.18,34,22,.18,15,"#c77e55");
+ for(const x of [-40,-18]){
+  box(campus,x,.3,34,.18,.08,15,"#fff1d0");
+ }
+ box(campus,-29,.3,34,22,.08,.18,"#fff1d0");
+ // Goal posts.
+ for(const x of [-39,-19]){
+  box(campus,x,2,34,.25,4,.25,"#eeeeea");
+  box(campus,x,4,34,2.5,.2,.2,"#eeeeea");
+ }
+ // Full campus boundary wall and decorative perimeter fencing.
+ const boundary="#d8c9ad",iron="#35495a";
+ box(campus,0,2.5,-34,112,5,1.2,boundary);
+ box(campus,-55,2.5,14,1.2,5,96,boundary);
+ box(campus,55,2.5,14,1.2,5,96,boundary);
+ // Front boundary split into two sections, leaving a clear 20-unit gate opening.
+ box(campus,-32.5,2.5,62,45,5,1.2,boundary);
+ box(campus,32.5,2.5,62,45,5,1.2,boundary);
+ // Decorative wall caps.
+ box(campus,0,5.1,-34,114,.35,1.8,trim);
+ box(campus,-55,5.1,14,1.8,.35,98,trim);
+ box(campus,55,5.1,14,1.8,.35,98,trim);
+ box(campus,-22,5.1,62,68,.35,1.8,trim);
+ box(campus,22,5.1,62,68,.35,1.8,trim);
+ // Strong boundary pillars.
+ for(let x=-55;x<=55;x+=11){
+  box(campus,x,3,-34,1.8,6.4,1.8,"#e8d9bd");
+  box(campus,x,6.3,-34,2.5,.45,2.5,trim);
+ }
+ for(const x of [-55,55]){
+  for(let z=-26;z<=54;z+=10){
+   box(campus,x,3,z,1.8,6.4,1.8,"#e8d9bd");
+   box(campus,x,6.3,z,2.5,.45,2.5,trim);
+  }
+ }
+ for(const x of [-55,-44,-33,-22,22,33,44,55]){
+  box(campus,x,3,62,1.8,6.4,1.8,"#e8d9bd");
+  box(campus,x,6.3,62,2.5,.45,2.5,trim);
+ }
+ // Tall decorative metal railings along the boundary.
+ for(let x=-50;x<=50;x+=2.5){
+  box(campus,x,2.1,-34,.12,3.8,.12,iron);
+ }
+ for(const side of [-1,1]){
+  for(let z=-29;z<=57;z+=2.5)
+   box(campus,side*55,2.1,z,.12,3.8,.12,iron);
+ }
+ for(const x of [-52,-49,-46,-43,-40,-37,-34,-31,-28,-25,25,28,31,34,37,40,43,46,49,52]){
+  box(campus,x,2.1,62,.12,3.8,.12,iron);
+ }
+ // Grand double-leaf entrance gate.
+ for(const x of [-8,8]){
+  box(campus,x,5.2,62,2.8,10.4,2.8,"#e9d8b9");
+  box(campus,x,10.5,62,3.8,.8,3.8,trim);
+  box(campus,x,11.2,62,1.2,.8,1.2,"#d8b56d");
+ }
+ box(campus,0,10.2,62,16,.8,2.5,roof);
+ box(campus,0,11,62,12,1.1,1.1,trim);
+ box(campus,0,11.1,62.65,9,.65,.12,"#f5e8cb");
+ // Gate leaves with ornamental bars and cross rails.
+ for(const side of [-1,1]){
+  const gate=group(campus,side*8,0,62);
+  box(gate,-side*3.8,3.5,0,7.6,.35,.35,iron);
+  box(gate,-side*3.8,.7,0,7.6,.35,.35,iron);
+  box(gate,-side*3.8,2.1,0,7.6,.22,.22,iron);
+  for(let i=0;i<=6;i++){
+   const x=-side*i*1.25;
+   box(gate,x,2.1,0,.16,3.5,.16,"#c6a66d");
+   sphere(gate,x,4.05,0,.2,"#d8b96f");
+  }
+ }
+ // Wide entrance driveway and central pedestrian path.
+ box(campus,0,.16,36,13,.18,50,"#777d80");
+ box(campus,0,.27,36,.22,.04,48,"#e8dfc9");
+ for(const x of [-6.3,6.3])
+  box(campus,x,.28,36,.18,.05,48,"#e8dfc9");
+ // Beautiful landscaped public park and lawns.
+ box(campus,-29,.12,34,39,.16,35,"#64a85d");
+ box(campus,29,.12,34,39,.16,35,"#64a85d");
+ box(campus,-29,.2,34,5,.12,29,"#d7c49d");
+ box(campus,29,.2,34,5,.12,29,"#d7c49d");
+ // Curved-look garden paths and circular flower islands.
+ for(const x of [-42,-29,-16,16,29,42]){
+  const island=mesh(campus,new THREE.CylinderGeometry(3.2,3.2,.22,24),"#8cba68",x,.28,42);
+  sphere(campus,x,.5,42,1.25,"#4c8f4c");
+ }
+ // Flower beds with colorful petals.
+ const flowerColors=["#f4b6cf","#f4d35e","#ffffff","#c7a4ef","#f28c78"];
+ function flower(x,z,color,scale=1){
+  mesh(campus,new THREE.CylinderGeometry(.045,.06,.65*scale,6),"#397b43",x,.55*scale,z);
+  for(let k=0;k<5;k++){
+   const a=k*Math.PI*2/5;
+   sphere(campus,x+Math.cos(a)*.19*scale,.9*scale,z+Math.sin(a)*.19*scale,.16*scale,color);
+  }
+  sphere(campus,x, .91*scale,z,.12*scale,"#e8bd49");
+ }
+ for(let i=0;i<48;i++){
+  const x=-46+(i%12)*8.2;
+  const z=18+Math.floor(i/12)*8;
+  flower(x,z,flowerColors[i%flowerColors.length],.8+(i%3)*.12);
+ }
+ for(let i=0;i<30;i++){
+  const x=-43+(i%10)*9;
+  const z=55+(Math.floor(i/10)-1)*3;
+  flower(x,z,flowerColors[(i+2)%flowerColors.length],.85);
+ }
+ // Additional large shade trees around the park.
+ for(const [x,z,r] of [
+  [-48,0,3.2],[48,0,3.2],[-48,18,3],[48,18,3],
+  [-47,48,3.2],[47,48,3.2],[-35,53,2.7],[35,53,2.7],
+  [-18,52,2.5],[18,52,2.5]
+ ]){
+  mesh(campus,new THREE.CylinderGeometry(.45,.7,5,9),"#805638",x,2.5,z);
+  sphere(campus,x,6,z,r,"#39834a");
+  sphere(campus,x-1.5,5.5,z+.5,r*.7,"#55a65b");
+  sphere(campus,x+1.3,5.8,z-.4,r*.72,"#4a9852");
+ }
+ // Park benches.
+ for(const [x,z] of [[-38,28],[-20,48],[20,48],[38,28]]){
+  box(campus,x,.9,z,3,.35,.8,"#8b593a");
+  box(campus,x,1.6,z-.3,3,1,.25,"#9a6746");
+  for(const dx of [-1.1,1.1])
+   box(campus,x+dx,.45,z,.16,.9,.16,"#424b50");
+ }
+ // Decorative garden lamp posts.
+ for(const [x,z] of [[-45,12],[45,12],[-45,42],[45,42],[-18,55],[18,55]]){
+  mesh(campus,new THREE.CylinderGeometry(.12,.18,4,8),"#39434b",x,2,z);
+  box(campus,x,4.2,z,.8,.65,.8,"#f5dfa0");
+  const glow=new THREE.PointLight("#ffe5a8",.35,9);
+  glow.position.set(x,4.4,z);
+  campus.add(glow);
+ }
+ // Flying birds: animated in the main render loop.
+ const birds=[];
+ for(let i=0;i<9;i++){
+  const bird=group(campus,-35+(i%5)*17,17+(i%3)*3,-8+Math.floor(i/5)*15);
+  sphere(bird,0,0,0,.34,"#303b49");
+  const left=box(bird,-.48,.05,0,.72,.12,.3,"#455565");
+  const right=box(bird,.48,.05,0,.72,.12,.3,"#455565");
+  left.rotation.z=-.12;
+  right.rotation.z=.12;
+  bird.userData={baseX:bird.position.x,baseY:bird.position.y,baseZ:bird.position.z,phase:i*1.7,left,right};
+  birds.push(bird);
+ }
+ // Trees and garden.
+ for(const [x,z] of [[-43,-22],[43,-22],[-44,23],[44,23],[-38,42],[38,42],[-15,48],[15,48]]){
+  const trunk=mesh(campus,new THREE.CylinderGeometry(.35,.55,4,8),"#80583b",x,2,z);
+  sphere(campus,x,5,z,2.5,"#4f9255");
+  sphere(campus,x-1,4.5,z+.5,1.7,"#62a866");
+ }
+ // School flag.
+ box(campus,0,24,5,.18,8,.18,"#d8d8d8");
+ box(campus,2,26,5,4,2.2,.12,"#e9a34c");
+
+ // Fully separate, explorable school interior.
+ const interior=group(root,0,0,0);
+ interior.visible=false;
+ const floor="#c9bda7",insideWall="#f0e8d8",wood="#916b4d";
+ box(interior,0,0,0,48,.5,40,floor);
+ // Outer walls.
+ box(interior,0,7,-20,48,14,.7,insideWall);
+ box(interior,0,7,20,48,14,.7,insideWall);
+ box(interior,-24,7,0,.7,14,40,insideWall);
+ box(interior,24,7,0,.7,14,40,insideWall);
+ // Central corridor and classroom partitions.
+ box(interior,-3,5,0,.3,10,39,"#d9cbb4");
+ box(interior,3,5,0,.3,10,39,"#d9cbb4");
+ for(const x of [-13,13]){
+  box(interior,x,5,0,19,.3,.3,"#b7a58e");
+ }
+ // Upper floor gallery and balcony.
+ box(interior,0,7.2,-10,44,.45,3,"#9a7959");
+ box(interior,0,7.2,10,44,.45,3,"#9a7959");
+ for(const z of [-11, -9, 9, 11]){
+  box(interior,0,8,z,44,.18,.18,"#72583f");
+ }
+ for(let x=-21;x<=21;x+=3){
+  box(interior,x,7.8,-11,.12,1,.12,"#72583f");
+  box(interior,x,7.8,11,.12,1,.12,"#72583f");
+ }
+ // Classroom furniture helper.
+ function desk(p,x,z){
+  box(p,x,1.25,z,2,.18,1.2,wood);
+  for(const dx of [-.8,.8])for(const dz of [-.4,.4])
+   box(p,x+dx,.65,z+dz,.12,1,.12,"#51483e");
+  box(p,x,2.1,z-1,1.5,1.5,.16,"#b18b65");
+ }
+ function classroom(cx,cz,boardColor="#315b55"){
+  box(interior,cx,2.3,cz-7,8,2.8,.2,boardColor);
+  for(let z=cz-3;z<=cz+5;z+=3)
+   for(let x=cx-3;x<=cx+3;x+=3)desk(interior,x,z);
+  box(interior,cx,5.8,cz+8,17,.18,.18,"#c4a77f");
+ }
+ // Four furnished rooms.
+ classroom(-13,-10);
+ classroom(-13,10,"#315a78");
+ classroom(13,-10,"#315b55");
+ classroom(13,10,"#4d5678");
+ // Computer lab monitors.
+ for(let z=-13;z<=-7;z+=3){
+  for(let x=10;x<=16;x+=3){
+   box(interior,x,2.7,z,1.6,.9,.18,"#343e4b");
+   box(interior,x,2.15,z,1.8,.12,1,"#77716a");
+  }
+ }
+ // Library bookshelves and reading tables.
+ for(const x of [8,13,18]){
+  box(interior,x,3,13,1,5,5,"#79583f");
+  for(let y=1.5;y<5;y+=1.1)
+   box(interior,x,y,10.35,.85,.12,4.4,"#c69b65");
+ }
+ for(const x of [10,16])desk(interior,x,17);
+ // Science lab benches and equipment.
+ for(const x of [-18,-13,-8]){
+  box(interior,x,1.5,12,2.4,.25,4,"#899b9c");
+  for(const z of [11,13])box(interior,x,2.5,z,.5,1,.5,"#9bd1d2");
+ }
+ // Reception and principal office.
+ box(interior,-13,2, -17,8,2,.25,wood);
+ box(interior,-13,1,-15,3,2,2,"#a88765");
+ // Cafeteria tables.
+ for(const x of [-17,-9,9,17]){
+  box(interior,x,1.4,17,4,.2,2.5,"#b78b5d");
+  for(const dx of [-1.5,1.5])box(interior,x+dx,.65,17,.15,1.3,.15,"#51483e");
+ }
+ // Main staircase.
+ for(let i=0;i<9;i++){
+  box(interior,-.8, .45+i*.55, -15+i*1.3,3,.5,2.2,"#a58a6b");
+ }
+ // Double entrance doors with animated hinges.
+ const doorLeft=group(interior,-1.25,4,19.45);
+ const doorRight=group(interior,1.25,4,19.45);
+ box(doorLeft,1.25,0,0,2.5,8,.3,"#684a37");
+ box(doorRight,-1.25,0,0,2.5,8,.3,"#684a37");
+ for(const d of [doorLeft,doorRight]){
+  box(d,0,0,.2,.12,7,.08,"#d7b77c");
+  sphere(d,0,0,.35,.18,"#e5bd68");
+ }
+ // Bright room lights.
+ for(const p of [[0,10,0],[-13,8,-10],[13,8,-10],[-13,8,10],[13,8,10]]){
+  const light=new THREE.PointLight("#fff0d4",1.1,48);
+  light.position.set(p[0],p[1],p[2]);
+  interior.add(light);
+ }
+ // Interior size remains separate from campus exterior.
+ interior.scale.setScalar(1.15);
+ root.userData.schoolFX={campus,interior,doorLeft,doorRight,doorTarget:0,birds};
+}
+
+
+if(kind==="market"){
+ // Independent Indian shopping bazaar.
+ const ground="#c8b99d",road="#62666a",cream="#f1dfc0";
+ box(root,0,.03,0,112,.12,112,"#9eaa83");
+
+ // Outer market boundary, entrance and gate pillars.
+ for(const x of [-52,52])box(root,x,3,0,1.2,6,104,"#d7c8aa");
+ box(root,0,3,-52,104,6,1.2,"#d7c8aa");
+ box(root,-34,3,52,36,6,1.2,"#d7c8aa");
+ box(root,34,3,52,36,6,1.2,"#d7c8aa");
+ for(const x of [-52,-34,34,52]){
+  box(root,x,6.3,52,2.5,.5,2.5,"#a8784e");
+ }
+ // Grand market entrance.
+ for(const x of [-10,10]){
+  box(root,x,5,52,2.8,10,2.8,"#e8d4ae");
+  box(root,x,10.2,52,3.8,.8,3.8,"#a8784e");
+ }
+ box(root,0,10,52,20,1,2.5,"#34485a");
+ box(root,0,10.8,52.7,13,.6,.12,"#f5df9b");
+ // Wide central shopping street.
+ box(root,0,.15,0,18,.18,94,road);
+ for(const x of [-8.7,8.7])box(root,x,.26,0,.18,.04,94,"#e9dfc9");
+ // Side pedestrian walkways.
+ for(const x of [-22,22])box(root,x,.18,0,7,.18,94,"#d5c4a2");
+
+ // Colorful shop construction helper.
+ const shopColors=["#e8a06b","#75a9bd","#d5a7c2","#d8b65f","#8db58a","#b49acb"];
+ function makeShop(x,z,name,color,front){
+  const g=group(root,x,0,z);
+  box(g,0,4,0,14,8,13,color);
+  box(g,0,8.2,0,14.5,.6,13.5,"#704f42");
+  box(g,0,8.7,0,15,.35,14,"#d6b982");
+  const f=front;
+  box(g,0,3.5,f*6.65,10,5,.35,"#f2dfbd");
+  box(g,0,6.4,f*6.9,12,1.5,.3,"#344b60");
+  box(g,0,6.4,f*7.1,10,.16,.12,"#f7e6c4");
+  // Shop counter and awning.
+  box(g,0,1.4,f*7.1,11,1.5,1.1,"#805b42");
+  box(g,0,4.9,f*7.7,13,.45,2.4,"#f0d7a8");
+  for(let i=0;i<7;i++){
+   box(g,-5.5+i*1.83,4.9,f*8.95,1.7,.5,.12,i%2?"#fff1d9":"#d85e54");
+  }
+  // Decorative side pillars.
+  for(const px of [-6.3,6.3]){
+   box(g,px,3.2,f*6.8,.45,6.4,.5,"#f7e9d1");
+  }
+  return g;
+ }
+
+ // Two rows of distinct shops facing the central bazaar street.
+ const shopData=[
+  ["VEGETABLES","#e4b86e","veg"],
+  ["FRUITS","#e7a16c","fruit"],
+  ["FISH MARKET","#8db9c7","fish"],
+  ["CLOTHING","#d9a0b9","clothes"],
+  ["GROCERY","#9fbd88","grocery"],
+  ["SHOES & BAGS","#b2a1cf","shoes"],
+  ["ELECTRONICS","#91a9bd","electronics"],
+  ["SWEETS & SNACKS","#e8bd76","food"],
+  ["GENERAL STORE","#c9a78d","general"],
+  ["TOYS & GIFTS","#e2a0a0","toys"]
+ ];
+ const shops=[];
+ for(let i=0;i<5;i++){
+  const x=-36+i*18;
+  shops.push({x,z:-29,front:1,type:shopData[i]});
+  shops.push({x,z:29,front:-1,type:shopData[i+5]});
+ }
+ for(const item of shops){
+  const [name,color,type]=item.type;
+  const g=makeShop(item.x,item.z,name,color,item.front);
+  g.userData.marketType=type;
+  const f=item.front;
+  // Bright shop display lighting.
+  const light=new THREE.PointLight("#ffe0a8",.45,19);
+  light.position.set(item.x,5,item.z+f*8);
+  root.add(light);
+
+  if(type==="veg"||type==="fruit"){
+   const colors=type==="veg"
+    ?["#d94e3e","#73a84e","#e4b94f","#8d5c9c","#e77d35"]
+    :["#d94e3e","#e9c34d","#7cae55","#bd75a2","#e88d43"];
+   for(let row=0;row<2;row++){
+    for(let c=0;c<5;c++){
+     const xx=item.x-4+c*2;
+     const zz=item.z+f*(7.7+row*1.8);
+     box(root,xx,.8,zz,1.7,1.1,1.5,"#916647");
+     for(let k=0;k<4;k++){
+      sphere(root,xx-.45+(k%2)*.7,1.55+Math.floor(k/2)*.25,zz-.35+(k%2)*.65,.42,colors[(c+k)%colors.length]);
+     }
+    }
+   }
+  }else if(type==="fish"){
+   // Chilled fish counter with several fish-shaped displays.
+   box(root,item.x,1.8,item.z+f*8,9,.5,2.5,"#d5e1e2");
+   for(let k=0;k<5;k++){
+    const xx=item.x-3.5+k*1.7;
+    const zz=item.z+f*8;
+    const fish=sphere(root,xx,2.25,zz,.65,"#a9c6cf");
+    fish.scale.set(1.35,.48,.48);
+    const tail=mesh(root,new THREE.ConeGeometry(.38,.65,3),"#789ba9",xx+(.9),2.25,zz);
+    tail.rotation.z=-Math.PI/2;
+   }
+   box(root,item.x,2.7,item.z+f*8,9,.12,2.5,"#e9f4f5");
+  }else if(type==="clothes"){
+   for(let k=0;k<5;k++){
+    const xx=item.x-4+k*2;
+    box(root,xx,4.1,item.z+f*8,.12,2.4,.12,"#665344");
+    box(root,xx,3.3,item.z+f*8,.95,1.4,.25,["#e45d79","#4e91c4","#e5b64f","#8e6bb0","#68a77b"][k]);
+    box(root,xx,4.1,item.z+f*8,.9,.12,.12,"#d7c5a9");
+   }
+  }else if(type==="grocery"||type==="general"){
+   for(let k=0;k<4;k++){
+    box(root,item.x-4+k*2.5,2.5,item.z+f*8,1.5,2,.8,"#b68b5f");
+    for(let j=0;j<3;j++)
+     box(root,item.x-4+k*2.5,3.7,item.z+f*(7.7+j*.28),.38,.7,.3,["#d7a34b","#7b9e76","#c66b58"][j]);
+   }
+  }else if(type==="food"){
+   for(let k=0;k<3;k++){
+    const xx=item.x-3+k*3;
+    cyl(g,xx-item.x,3.2,f*8,.8,.8,1.1,"#b66d3c");
+    box(root,xx,4.1,item.z+f*8,1.6,.18,1.6,"#e8c58a");
+   }
+  }else if(type==="shoes"||type==="electronics"||type==="toys"){
+   for(let k=0;k<4;k++){
+    box(root,item.x-4+k*2.5,2.6,item.z+f*8,1.5,2,.8,"#b68b65");
+   }
+   if(type==="electronics"){
+    for(let k=0;k<3;k++)box(root,item.x-3+k*3,4,item.z+f*8,.9,1.3,.18,"#303b49");
+   }
+  }
+ }
+
+ // Vegetable and fish open-air stalls in the side market.
+ for(let i=0;i<4;i++){
+  const x=-36+i*24;
+  const stall=group(root,x,0,-7);
+  box(stall,0,3,0,9,.3,7,"#d9b47b");
+  for(const dx of [-4,4])for(const dz of [-3,3])
+   box(stall,dx,1.5,dz,.2,3,.2,"#75553b");
+  box(stall,0,4,0,10,.3,8,["#d95c54","#e6bd65","#6c9eae","#a78bc0"][i]);
+  for(let k=0;k<5;k++){
+   box(root,x-3.5+k*1.7,1.3,-7,1.4,1.2,1.2,"#9a704e");
+   sphere(root,x-3.5+k*1.7,2,-7,.55,["#d94e3e","#e7c04f","#74a64f"][k%3]);
+  }
+ }
+
+ // Street food corner with tables and parasols.
+ for(let i=0;i<3;i++){
+  const x=-30+i*30,z=9;
+  cyl(root,x,3,z,3.8,3.8,.3,"#d8a65e");
+  cyl(root,x,5,z,2.9,2.9,3.5,["#d65c53","#e8bd62","#6d9eaf"][i]);
+  for(let k=0;k<2;k++){
+   box(root,x-1.4+k*2.8,1.2,z+4,1.8,.3,1.8,"#9b704d");
+  }
+ }
+
+ // Decorative trees, planters and street lamps.
+ for(const x of [-47,47]){
+  for(const z of [-35,-10,15,40]){
+   mesh(root,new THREE.CylinderGeometry(.35,.5,4,8),"#805638",x,2,z);
+   sphere(root,x,5,z,2.7,"#4c9555");
+   sphere(root,x-1.2,4.7,z+.4,1.8,"#65aa62");
+  }
+ }
+ for(const x of [-20,20]){
+  for(const z of [-40,-15,15,40]){
+   mesh(root,new THREE.CylinderGeometry(.12,.18,5,8),"#454b50",x,2.5,z);
+   box(root,x,5.2,z,.8,.7,.8,"#ffe3a0");
+  }
+ }
+ // Park seating and flower planters near entrance.
+ for(const x of [-25,25]){
+  box(root,x,.8,44,3,.3,.8,"#8b6345");
+  box(root,x,1.4,43.7,3,1,.2,"#9a704d");
+  for(let i=0;i<6;i++){
+   sphere(root,x-2.5+i,1,38,.3,["#e77e91","#eac65e","#fff0d2"][i%3]);
+  }
+ }
+ // Small decorative sign pylons and entrance plaza.
+ box(root,0,2,47,12,4,.7,"#45566b");
+ box(root,0,4.2,47,10,.45,.3,"#e5c27b");
+
+ // Living bazaar: sellers, shoppers and animated shopping bags.
+ const marketPeople=[];
+ function makeMarketPerson(x,z,shirt,skin,isSeller=false,bagColor="#d7a64d"){
+  const person=group(root,x,0,z);
+  const torso=group(person,0,1.75,0);
+  box(torso,0,0,0,.95,1.25,.55,shirt);
+  sphere(person,0,2.65,0,.48,skin);
+  sphere(person,-.17,2.72,.39,.07,"#292522");
+  sphere(person,.17,2.72,.39,.07,"#292522");
+  box(person,0,2.38,.39,.42,.09,.08,"#704c39");
+  const leftArm=group(person,-.58,2.15,0);
+  box(leftArm,0,-.43,0,.27,.95,.3,shirt);
+  sphere(leftArm,0,-.92,.02,.17,skin);
+  const rightArm=group(person,.58,2.15,0);
+  box(rightArm,0,-.43,0,.27,.95,.3,shirt);
+  sphere(rightArm,0,-.92,.02,.17,skin);
+  const leftLeg=group(person,-.25,1.15,0);
+  box(leftLeg,0,-.48,0,.34,.95,.4,"#34465a");
+  const rightLeg=group(person,.25,1.15,0);
+  box(rightLeg,0,-.48,0,.34,.95,.4,"#34465a");
+  box(person,0,.12,.2,.82,.22,.85,"#493a32");
+
+  let bag=null;
+  if(!isSeller){
+   bag=group(person,.9,.8,.05);
+   box(bag,0,.25,0,.65,.65,.35,bagColor);
+   box(bag,0,.62,0,.42,.12,.12,"#654a35");
+  }
+  person.userData.marketPerson={
+   seller:isSeller,leftArm,rightArm,leftLeg,rightLeg,
+   bag,phase:Math.random()*6.28,
+   startX:x,startZ:z,
+   direction:Math.random()<.5?1:-1
+  };
+  marketPeople.push(person);
+  return person;
+ }
+
+ const sellerShirts=["#df805b","#6e9eb8","#a17ab5","#78a779","#d0a34f"];
+ const skins=["#d7a17c","#b87957","#efc6a0","#985e43","#dcae87"];
+ // One dedicated shopkeeper for every shop, standing behind its counter.
+ for(let i=0;i<shops.length;i++){
+  const shop=shops[i];
+  const x=shop.x;
+  const z=shop.z+shop.front*4.5;
+  const seller=makeMarketPerson(
+   x,z,sellerShirts[i%sellerShirts.length],
+   skins[i%skins.length],true
+  );
+  seller.rotation.y=shop.front===1?0:Math.PI;
+  seller.userData.marketPerson.shopIndex=i;
+ }
+ // Customers visit shops one by one, stop at counters and buy items.
+ const customerShirts=["#e36e79","#4c91b9","#d5a94f","#7d9f72","#a27db8","#e39a62","#6a9e9a","#c77f9c"];
+ for(let i=0;i<8;i++){
+  const x=-7+(i%4)*4.5;
+  const z=2+Math.floor(i/4)*4;
+  const shopper=makeMarketPerson(
+   x,z,customerShirts[i],skins[(i+2)%skins.length],false,
+   ["#d7a64d","#c96c58","#6397ad","#8aab70"][i%4]
+  );
+  const u=shopper.userData.marketPerson;
+  u.shopIndex=i%shops.length;
+  u.phaseState="walk";
+  u.waitTimer=0;
+  u.walkSpeed=5.2+(i%3)*.35;
+  u.shopping=true;
+ }
+ root.userData.marketFX={people:marketPeople,shops:shops};
+
+}
+
+if(kind==="horror"){
+ // Compact, independent haunted estate.
+ // All geometry stays inside this world group.
+ const stone="#34333b",darkStone="#22232b";
+ const wood="#39262a",iron="#343b46";
+ const fogs=[];
+
+ // Dark courtyard ground.
+ box(root,0,.015,0,160,.12,176,"#202129");
+ box(root,0,.09,27,15,.12,48,"#51464a");
+
+ // Boundary wall: rear and side walls.
+ box(root,0,3,-51,106,6,2.8,stone);
+ box(root,-52,3,0,2.8,6,104,stone);
+ box(root,52,3,0,2.8,6,104,stone);
+
+ // Front boundary, leaving a large entrance for the gate.
+ box(root,-30,3,51,44,6,2.8,stone);
+ box(root,30,3,51,44,6,2.8,stone);
+
+ // Wall top coping and corner pillars.
+ for(const x of [-52,52]){
+  for(const z of [-51,51]){
+   box(root,x,4.2,z,4.5,8.4,4.5,"#45434c");
+   mesh(root,new THREE.ConeGeometry(2.8,2.5,4),darkStone,x,9.4,z);
+  }
+ }
+
+ // Repeating stone caps along the boundary.
+ for(let x=-45;x<=45;x+=9){
+  box(root,x,6.25,-51,1.5,.65,3.1,"#55515a");
+ }
+ for(let z=-42;z<=42;z+=9){
+  box(root,-52,6.25,z,3.1,.65,1.5,"#55515a");
+  box(root,52,6.25,z,3.1,.65,1.5,"#55515a");
+ }
+
+ // Main entrance pillars.
+ for(const x of [-9,9]){
+  box(root,x,4.5,51,3.5,9,4.2,"#51434a");
+  box(root,x,9.2,51,5,.8,5.5,"#77707a");
+  mesh(root,new THREE.ConeGeometry(2.2,2.8,5),iron,x,11,51);
+ }
+
+ // Closed old iron gate.
+ for(let x=-7.5;x<=7.5;x+=1.5){
+  box(root,x,3.1,49.7,.22,5.8,.35,iron);
+  mesh(root,new THREE.ConeGeometry(.22,.85,5),iron,x,6.45,49.7);
+ }
+ box(root,0,1.1,49.7,16,.28,.45,"#77717a");
+ box(root,0,5.6,49.7,16,.35,.5,iron);
+ box(root,0,2.7,49.7,.35,.45,.65,"#a27a43");
+
+
+ // GRAND GOTHIC HAUNTED MANSION
+ // Massive central mansion with two wings and multiple towers.
+ const mansion=group(root,0,0,-18);
+ const mansionStone="#51454a";
+ const mansionDark="#29242d";
+ const mansionTrim="#77707a";
+ const mansionRoof="#211e29";
+ const mansionWood="#39262a";
+
+ // Large stone foundation and raised entrance platform.
+ box(mansion,0,1,0,48,2,31,"#4b4445");
+ box(mansion,0,2.1,0,45,1,28,"#62575a");
+
+ // Main central building: three visible levels.
+ box(mansion,0,10,0,34,17,25,mansionStone);
+ box(mansion,0,19.2,-1,32,1.2,24,mansionDark);
+
+ // Large left and right mansion wings.
+ for(const side of [-1,1]){
+  const wing=group(mansion,side*19,0,1);
+  box(wing,0,8,0,15,13,25,"#493d45");
+  box(wing,0,14.8,-.5,16,1,26,mansionDark);
+
+  // Tall wing roofs.
+  const roof=box(wing,0,17.4,0,19,1.2,29,mansionRoof);
+  roof.rotation.z=side*.035;
+
+  // Roof ridge and decorative pointed gables.
+  box(wing,0,18.1,-1,17,.55,1.1,"#39313c");
+  mesh(wing,new THREE.ConeGeometry(5,7,4),
+       mansionRoof,0,21,8);
+  mesh(wing,new THREE.ConeGeometry(4.5,6,4),
+       mansionRoof,0,20.5,-9);
+
+  // Wing facade pillars and stone trim.
+  for(const z of [-10,-3,4,10]){
+   box(wing,side*-6,8,z,.8,12,.9,"#302a33");
+   box(wing,side*6,8,z,.8,12,.9,"#302a33");
+  }
+
+  // Large side balconies.
+  box(wing,0,10.5,13,12,.45,2.2,"#302a33");
+  box(wing,0,11.5,14,12,.22,.22,mansionTrim);
+  for(let x=-5.5;x<=5.5;x+=1.1){
+   box(wing,x,11,14,.16,1,.16,mansionTrim);
+  }
+ }
+
+ // Central grand entrance tower.
+ const centralTower=group(mansion,0,0,7);
+ box(centralTower,0,15,0,15,26,13,"#493e47");
+ box(centralTower,0,28,0,17,1.2,15,mansionDark);
+ box(centralTower,0,29.2,0,13,.5,12,mansionTrim);
+ mesh(centralTower,new THREE.ConeGeometry(11,15,4),
+      mansionRoof,0,37,0);
+ mesh(centralTower,new THREE.ConeGeometry(2,5,4),
+      "#171720",0,46,0);
+
+ // Tall side towers, one on each wing.
+ let towerWin=null;
+ for(const side of [-1,1]){
+  const tower=group(mansion,side*20,0,-7);
+  box(tower,0,12,0,9,23,10,"#40363f");
+  box(tower,0,23.8,0,11,.9,12,mansionDark);
+  box(tower,0,25,0,9,.35,10,mansionTrim);
+  mesh(tower,new THREE.ConeGeometry(7.5,12,5),
+       "#211d29",0,31,0);
+
+  const win=box(tower,0,14,5.15,2.2,4,.2,"#a20e29");
+  win.material.emissive.set("#bd102c");
+  win.material.emissiveIntensity=.8;
+  if(side===1)towerWin=win;
+
+  // Narrow tower corner columns.
+  for(const x of [-3.7,3.7]){
+   box(tower,x,12,5.1,.65,23,.7,"#29252d");
+  }
+ }
+
+ // Gothic pointed windows with dark frames and red glass.
+ function hauntedWindow(x,y,z,w=2.8,h=4){
+  box(mansion,x,y,z,w+.9,h+.8,.75,"#211b25");
+  const glass=box(mansion,x,y,z+.42,w,h,.18,"#8b1829");
+  glass.material.emissive.set("#b20b27");
+  glass.material.emissiveIntensity=.85;
+
+  box(mansion,x,y,z+.55,.2,h+.2,.2,"#28232c");
+  box(mansion,x,y,z+.56,w+.2,.2,.2,"#28232c");
+
+  // Pointed gothic arch above each window.
+  mesh(mansion,new THREE.ConeGeometry(w*.58,1.7,3),
+       "#29232e",x,y+h*.5+.8,z+.2);
+  return glass;
+ }
+
+ // Main facade windows on three floors.
+ for(const y of [6.2,12.2,21]){
+  for(const x of [-13,-7,7,13]){
+   hauntedWindow(x,y,12.65,2.5,3.8);
+  }
+ }
+
+ // Grand central upper windows.
+ for(const y of [17,25]){
+  hauntedWindow(0,y,13.7,3.2,4.4);
+ }
+
+ // Side wing windows.
+ for(const side of [-1,1]){
+  for(const z of [-8,-1,6]){
+   const glass=box(mansion,side*26,8,z,.2,4,3,"#8b1829");
+   glass.material.emissive.set("#a10c25");
+   glass.material.emissiveIntensity=.75;
+
+   box(mansion,side*26.2,8,z,.3,4.7,3.7,"#211b25");
+  }
+ }
+
+ // Grand entrance: deep doorway, heavy doors and stairs.
+ box(mansion,0,6,13.15,7,10,.8,"#17151c");
+ // Two heavy hinged entrance leaves; animation opens them automatically.
+ const doorAssembly=group(mansion,0,0,0);
+ const doorLeft=group(doorAssembly,-2.15,5.8,13.82);
+ const doorRight=group(doorAssembly,2.15,5.8,13.82);
+ box(doorLeft,1.075,0,0,2.15,8,.28,mansionWood);
+ box(doorRight,-1.075,0,0,2.15,8,.28,mansionWood);
+ for(const [leaf,cx] of [[doorLeft,1.075],[doorRight,-1.075]]){
+  box(leaf,cx,0,.18,.14,7.6,.08,mansionTrim);
+  box(leaf,cx,2.5,.19,1.5,.18,.08,"#211a22");
+  box(leaf,cx,-2.5,.19,1.5,.18,.08,"#211a22");
+  const handle=mesh(leaf,new THREE.SphereGeometry(.16,12,10),
+                    "#d6a34f",cx+(cx>0?-.55:.55),0,.28);
+ }
+
+
+ // Heavy entrance columns.
+ for(const x of [-5,5]){
+  box(mansion,x,6.5,14,1.3,12,1.5,"#302a33");
+  box(mansion,x,12.8,14,2,1,2,mansionTrim);
+  box(mansion,x,1.2,14,2.1,1.1,2.1,mansionTrim);
+ }
+
+ // Wide grand staircase.
+ for(let i=0;i<7;i++){
+  box(mansion,0,.35+i*.48,15.2+i*1.05,
+      13-i*.65,.5,2.2,"#69616a");
+ }
+
+ // Main entrance canopy.
+ box(mansion,0,13.5,15,13,.7,4,mansionDark);
+ const canopy=box(mansion,0,14.1,15,15,.5,5,mansionRoof);
+ canopy.rotation.x=.08;
+ for(const x of [-5.5,5.5]){
+  box(mansion,x,10,15,.65,7,.7,mansionTrim);
+ }
+
+ // Broken balconies on upper floors.
+ for(const side of [-1,1]){
+  box(mansion,side*13,16,13.8,9,.4,3,"#342b33");
+  box(mansion,side*13,17,15.1,9,.22,.22,mansionTrim);
+  for(let x=-4;x<=4;x+=1.3){
+   if(Math.abs(x)>2.7 && x*side>0)continue;
+   box(mansion,side*13+x,16.6,15.1,.16,1,.16,mansionTrim);
+  }
+ }
+
+ // Roofs over central wings and decorative ridges.
+ const mainRoofA=box(mansion,0,23,-5,38,1.3,17,mansionRoof);
+ mainRoofA.rotation.x=.48;
+ const mainRoofB=box(mansion,0,23,7,38,1.3,17,mansionRoof);
+ mainRoofB.rotation.x=-.48;
+ box(mansion,0,29,1,39,.8,1.8,"#171820");
+
+ // Chimneys with dark openings.
+ for(const x of [-15,-8,8,15]){
+  box(mansion,x,25,-5,3,7,3,"#39323a");
+  box(mansion,x,28.7,-5,3.8,.7,3.8,"#211e27");
+  box(mansion,x,28.9,-5,1.5,.12,1.5,"#100f15");
+ }
+
+ // Stone gargoyles and creepy roof ornaments.
+ for(const x of [-15,-7,7,15]){
+  mesh(mansion,new THREE.ConeGeometry(1.6,3.8,5),
+       "#29232e",x,25,13);
+  mesh(mansion,new THREE.SphereGeometry(.85,10,8),
+       "#625761",x,26.8,13);
+ }
+
+ // Broken facade details and cracked-looking dark stone strips.
+ for(const x of [-21,-17,17,21]){
+  box(mansion,x,8,13.2,.35,15,.4,"#211e27");
+ }
+ for(const x of [-12,12]){
+  box(mansion,x,3,13.4,1.1,2.5,.55,"#29232c");
+ }
+
+ // Keep tower window reference for the existing horror light animation.
+ // Old dead trees with thick branching silhouettes.
+ const treePivots=[];
+ function deadTree(x,z,height,lean){
+  const treeStart=root.children.length;
+  const top=height;
+  const inward=x<0?1:-1;
+
+  // Massive S-shaped crooked tree trunk.
+  // Three thick curved sections create a natural old haunted-tree shape.
+
+  function limb(ax,ay,az,bx,by,bz,r){
+   const A=new THREE.Vector3(ax,ay,az);
+   const B=new THREE.Vector3(bx,by,bz);
+   const d=B.clone().sub(A);
+   const part=mesh(root,
+    new THREE.CylinderGeometry(r*.58,r,d.length(),8),
+    "#382b2d",0,0,0);
+   part.position.copy(A.clone().add(B).multiplyScalar(.5));
+   part.quaternion.setFromUnitVectors(
+    new THREE.Vector3(0,1,0),d.normalize()
+   );
+  }
+
+  // Thick curved trunk: bends one way, then back again.
+  limb(x,0,z,
+       x+lean*top*.55,top*.30,z,3.2);
+  limb(x+lean*top*.55,top*.30,z,
+       x-lean*top*.75,top*.66,z,2.65);
+  limb(x-lean*top*.75,top*.66,z,
+       x+lean*top*.35,top,z,2.05);
+
+  const base=top*.57;
+
+  // Huge crooked branches bending towards the bungalow.
+  limb(x,base,z,
+       x+inward*9,base+4,z+1,1.65);
+  limb(x+inward*9,base+4,z+1,
+       x+inward*17,base+7,z+2,1.15);
+  limb(x+inward*9,base+4,z+1,
+       x+inward*13,base+11,z-2,.95);
+  limb(x+inward*13,base+11,z-2,
+       x+inward*17,base+14,z-3,.7);
+
+  // Second heavy branch with crooked upward fork.
+  limb(x,base+2,z,
+       x-inward*6,base+7,z+2,1.3);
+  limb(x-inward*6,base+7,z+2,
+       x-inward*11,base+10,z+3,.9);
+  limb(x-inward*6,base+7,z+2,
+       x-inward*8,base+14,z-2,.85);
+
+  // Tall broken upper branches.
+  limb(x,base+5,z,
+       x+inward*3,base+13,z-3,.95);
+  limb(x+inward*3,base+13,z-3,
+       x+inward*7,base+17,z-4,.65);
+  limb(x,base+8,z,
+       x-inward*4,base+16,z+2,.8);
+  limb(x-inward*4,base+16,z+2,
+       x-inward*8,base+19,z+3,.55);
+
+  // Keep whole tree under one pivot for slow wind sway.
+  const pivot=group(root,x,0,z);
+  const parts=root.children.slice(treeStart,root.children.length-1);
+  parts.forEach(part=>{
+   root.remove(part);
+   part.position.x-=x;
+   part.position.z-=z;
+   pivot.add(part);
+  });
+  pivot.rotation.z=lean;
+  pivot.userData.baseRotation=lean;
+  treePivots.push(pivot);
+
+  // Add one hanging skeleton to the first large haunted tree.
+  if(!root.userData.hangingSkeletonAdded){
+   root.userData.hangingSkeletonAdded=true;
+
+   const skeleton=group(
+    pivot,inward*13,base+7,z-2
+   );
+
+   const boneColor="#d6c9a8";
+   const dark="#100e13";
+
+   function bone(ax,ay,az,bx,by,bz,r=.13){
+    const A=new THREE.Vector3(ax,ay,az);
+    const B=new THREE.Vector3(bx,by,bz);
+    const d=B.clone().sub(A);
+    const part=mesh(skeleton,
+     new THREE.CylinderGeometry(r*.75,r,d.length(),7),
+     boneColor,0,0,0);
+    part.position.copy(A.clone().add(B).multiplyScalar(.5));
+    part.quaternion.setFromUnitVectors(
+     new THREE.Vector3(0,1,0),d.normalize()
+    );
+   }
+
+   // Hanging rope above the skull.
+   bone(0,7.2,0,0,5.65,0,.11);
+
+   // Skull and jaw.
+   mesh(skeleton,new THREE.SphereGeometry(.85,14,12),
+    boneColor,0,4.85,0);
+   mesh(skeleton,new THREE.BoxGeometry(1.05,.32,.75),
+    boneColor,0,4.25,.02);
+
+   // Deep black eye sockets and nose.
+   mesh(skeleton,new THREE.SphereGeometry(.25,10,8),
+    dark,-.34,4.95,.68);
+   mesh(skeleton,new THREE.SphereGeometry(.25,10,8),
+    dark,.34,4.95,.68);
+   mesh(skeleton,new THREE.ConeGeometry(.13,.28,5),
+    dark,0,4.52,.72);
+
+   // Spine, ribs and pelvis.
+   bone(0,4.0,0,0,1.9,0,.19);
+   bone(-.72,2.0,0,.72,2.0,0,.24);
+
+   for(let i=0;i<4;i++){
+    const y=3.75-i*.43;
+    bone(0,y,0,-.85,y-.12,.04,.13);
+    bone(0,y,0,.85,y-.12,.04,.13);
+   }
+
+   // Arms hanging loosely.
+   bone(-.55,3.8,0,-1.35,3.05,.02,.19);
+   bone(-1.35,3.05,.02,-1.55,2.05,.08,.15);
+   bone(.55,3.8,0,1.35,3.05,.02,.19);
+   bone(1.35,3.05,.02,1.55,2.05,.08,.15);
+
+   // Legs dangling below the pelvis.
+   bone(-.35,1.9,0,-.48,.85,0,.2);
+   bone(-.48,.85,0,-.5,.05,.12,.15);
+   bone(.35,1.9,0,.48,.85,0,.2);
+   bone(.48,.85,0,.5,.05,.12,.15);
+
+   skeleton.rotation.z=-.08;
+   skeleton.userData.hanging=true;
+  }
+ }
+ deadTree(-35,17,36,-.08);
+ deadTree(34,12,34,.12);
+ deadTree(25,-42,32,-.13);
+ deadTree(-39,-37,27,.1);
+
+
+ // MOONLIT HORROR APPROACH
+ // Wide outside road for future cars and walking characters.
+ box(root,0,.10,61,22,.16,22,"#514b50");
+ box(root,0,.105,73,150,.17,12,"#34343d");
+ box(root,0,.20,73,150,.08,.32,"#77717a");
+ for(const x of [-55,-35,-15,15,35,55])
+  box(root,x,.205,73,8,.035,.22,"#b9a88c");
+
+ // Large glowing full moon behind the haunted bungalow.
+ const moonHalo=new THREE.Mesh(
+  new THREE.SphereGeometry(15,24,18),
+  new THREE.MeshBasicMaterial({
+   color:"#8dbbe8",transparent:true,opacity:.16,depthWrite:false
+  })
+ );
+ moonHalo.position.set(25,55,-55);
+ root.add(moonHalo);
+
+ const moon=new THREE.Mesh(
+  new THREE.SphereGeometry(10.5,32,24),
+  new THREE.MeshBasicMaterial({color:"#d9eaff"})
+ );
+ moon.position.set(25,55,-58);
+ root.add(moon);
+
+ const moonLight=new THREE.PointLight("#9fc8ff",1.35,190);
+ moonLight.position.set(25,52,-48);
+ root.add(moonLight);
+
+ // Clouds passing slowly in front of the moon.
+ const moonClouds=[];
+ for(let i=0;i<3;i++){
+  const cloud=new THREE.Mesh(
+   new THREE.SphereGeometry(1,14,8),
+   new THREE.MeshBasicMaterial({
+    color:"#7186a5",transparent:true,opacity:.19,depthWrite:false
+   })
+  );
+  cloud.position.set(-20+i*24,51+(i%2)*4,-48-i*1.5);
+  cloud.scale.set(15,2.2,2.1);
+  root.add(cloud);
+  moonClouds.push(cloud);
+ }
+
+ // Large scary trees framing the entrance.
+ deadTree(-45,34,40,-.13);
+ deadTree(45,32,38,.13);
+
+ // Vintage yellow street lamps.
+ const streetLights=[];
+ function horrorStreetLamp(x,z){
+  cyl(root,x,2.2,z,.22,.3,4.4,"#25252c");
+  cyl(root,x,4.45,z,.55,.42,.25,"#3c343b");
+  box(root,x,5.25,z,.95,1.25,.95,"#292832");
+  const glass=box(root,x,5.25,z,.68,.88,.68,"#f3c875");
+  glass.material=new THREE.MeshBasicMaterial({
+   color:"#ffd98b",transparent:true,opacity:.78
+  });
+  box(root,x,5.95,z,1.12,.18,1.12,"#25242c");
+  mesh(root,new THREE.ConeGeometry(.72,.65,4),"#25242c",x,6.35,z);
+  // Clearly visible glowing bulb inside the lamp.
+  const bulb=new THREE.Mesh(
+   new THREE.SphereGeometry(.34,14,12),
+   new THREE.MeshBasicMaterial({
+    color:"#ffe09a"
+   })
+  );
+  bulb.position.set(x,5.25,z);
+  root.add(bulb);
+
+  // Soft visible halo around the bulb.
+  const halo=new THREE.Mesh(
+   new THREE.SphereGeometry(1.05,12,10),
+   new THREE.MeshBasicMaterial({
+    color:"#ffbd58",
+    transparent:true,
+    opacity:.16,
+    depthWrite:false
+   })
+  );
+  halo.position.set(x,5.25,z);
+  root.add(halo);
+
+  const glow=new THREE.PointLight("#ffc66e",1.0,55);
+  glow.position.set(x,5.1,z);
+  root.add(glow);
+  glow.userData.bulb=bulb;
+  glow.userData.halo=halo;
+  streetLights.push(glow);
+ }
+ for(const z of [36,15,-3]){
+  horrorStreetLamp(-14,z);
+  horrorStreetLamp(14,z);
+ }
+ horrorStreetLamp(-20,62);
+ horrorStreetLamp(20,62);
+
+ // Small graveyard beside the bungalow.
+ for(let i=0;i<8;i++){
+  const x=-31+(i%4)*5.5;
+  const z=-3+Math.floor(i/4)*7;
+  const grave=box(root,x,1.3,z,2.4,2.6,1.1,"#77717b");
+  grave.rotation.z=(i%2?.08:-.1);
+  box(root,x,2.65,z,2.7,.35,1.25,"#918895");
+  if(i%3===0){
+   box(root,x,3.3,z,.28,2,.3,"#77717b");
+   box(root,x,3.7,z,.95,.25,.3,"#77717b");
+  }
+ }
+
+ // Abandoned stone well.
+ cyl(root,-22,.8,17,3.2,3.5,1.5,"#57535d");
+ cyl(root,-22,1.55,17,3.4,3.4,.35,"#8b8288");
+ cyl(root,-22,1.75,17,2.65,2.65,.08,"#10151d");
+ for(const x of [-25,-19]){
+  box(root,x,4.3,17,.35,5.2,.35,"#49363a");
+ }
+ box(root,-22,6.9,17,7,.4,.7,"#49363a");
+ box(root,-22,7.2,17,5,.25,.45,"#76616a");
+
+ // Broken fence and scattered stones.
+ for(let i=0;i<9;i++){
+  const x=19+i*2.1;
+  box(root,x,.8,31,.2,1.6,.2,iron);
+ }
+ box(root,27,1.1,31,17,.18,.2,iron);
+ for(const [x,z] of [[-15,30],[14,24],[37,-17],[-38,-12],[5,-43]]){
+  const rock=mesh(root,new THREE.DodecahedronGeometry(1.2,0),
+   "#55515a",x,.7,z);
+  rock.scale.set(1.6,.7,1.1);
+ }
+
+ // Dim red lights around the haunted house.
+ const redLight1=new THREE.PointLight("#b20b2b",1.1,95);
+ redLight1.position.set(-18,10,-5);
+ root.add(redLight1);
+ const redLight2=new THREE.PointLight("#9b102a",.9,85);
+ redLight2.position.set(18,9,-15);
+ root.add(redLight2);
+
+ // Low fog patches: static, no extra animation loop.
+ for(let i=0;i<5;i++){
+  const fog=new THREE.Mesh(
+   new THREE.SphereGeometry(1,12,8),
+   new THREE.MeshBasicMaterial({
+    color:"#9ca3b3",transparent:true,opacity:.075,
+    depthWrite:false
+   })
+  );
+  fog.position.set(-35+i*17,.9,25+(i%2)*9);
+  fog.scale.set(12,1.1,4.5);
+  root.add(fog);
+  fog.userData.baseX=fog.position.x;
+  fog.userData.baseZ=fog.position.z;
+  fog.userData.phase=i*1.7;
+  fogs.push(fog);
+ }
+
+ // Lightweight floating ghost: one body, one tail and glowing eyes.
+ const ghost=group(root,0,8,-4);
+ const ghostMat=new THREE.MeshBasicMaterial({
+  color:"#e8f4ff",transparent:true,opacity:.78,
+  depthWrite:false
+ });
+ const ghostBody=new THREE.Mesh(
+  new THREE.SphereGeometry(2.1,14,10),ghostMat
+ );
+ ghostBody.scale.set(.78,1.15,.62);
+ ghost.add(ghostBody);
+ const ghostTail=new THREE.Mesh(
+  new THREE.ConeGeometry(1.45,3.1,10),ghostMat
+ );
+ ghostTail.position.y=-3.1;
+ ghostTail.rotation.x=Math.PI;
+ ghost.add(ghostTail);
+ const eyeMat=new THREE.MeshBasicMaterial({color:"#ff243e"});
+ for(const ex of [-.65,.65]){
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(.19,8,8),eyeMat);
+  eye.position.set(ex,.35,1.12);
+  ghost.add(eye);
+ }
+ const ghostGlow=new THREE.PointLight("#b9dfff",1.1,24);
+ ghost.add(ghostGlow);
+
+ ghost.userData.baseY=8;
+ ghost.userData.phase=Math.random()*Math.PI*2;
+
+ // Ten lightweight flying bats with individually moving wings.
+ const bats=[];
+ const batWingGeometry=new THREE.BufferGeometry();
+ batWingGeometry.setAttribute("position",new THREE.Float32BufferAttribute([
+  0,0,0, -1.5,.35,0, -.75,-.32,0
+ ],3));
+ batWingGeometry.computeVertexNormals();
+
+ for(let i=0;i<10;i++){
+  const bat=group(root);
+  const body=new THREE.Mesh(
+   new THREE.SphereGeometry(.48,8,6),
+   new THREE.MeshBasicMaterial({color:"#17151d"})
+  );
+  body.scale.set(1.35,.65,.65);
+  bat.add(body);
+
+  const wingMat=new THREE.MeshBasicMaterial({
+   color:"#211923",side:THREE.DoubleSide
+  });
+  const left=new THREE.Mesh(batWingGeometry,wingMat);
+  left.position.x=-.35;
+  const right=new THREE.Mesh(batWingGeometry,wingMat);
+  right.position.x=.35;
+  right.scale.x=-1;
+  bat.add(left,right);
+
+  bat.userData.phase=Math.random()*Math.PI*2;
+  bat.userData.radius=12+Math.random()*27;
+  bat.userData.centerX=(Math.random()-.5)*55;
+  bat.userData.centerZ=(Math.random()-.5)*85;
+  bat.userData.baseY=12+Math.random()*22;
+  bats.push({root:bat,left,right});
+ }
+
+
+ // ---------- EXPLOREABLE HAUNTED MANSION INTERIOR ----------
+ const interior=group(root,0,0,0);
+ interior.name="haunted-mansion-interior";
+ interior.visible=false;
+
+ const insideStone="#49434a";
+ const insideDark="#25232b";
+ const insideWood="#39282a";
+ const insideGold="#9a7848";
+
+ // Main interior floor and perimeter walls.
+ box(interior,0,-.25,0,58,.5,48,"#39343b");
+ box(interior,0,15,-24,58,30,.8,insideStone);
+ box(interior,-29,15,0,.8,30,48,insideStone);
+ box(interior,29,15,0,.8,30,48,insideStone);
+ box(interior,0,15,24,58,30,.8,insideStone);
+
+ // Tall grand hall in the centre.
+ box(interior,0,7.8,0,22,.5,27,"#51464b");
+ for(const x of [-10,10]){
+  for(const z of [-10,0,10]){
+   cyl(interior,x,7,z,.65,.85,14,"#302a33");
+   cyl(interior,x,14.2,z,.95,.95,.6,insideGold);
+  }
+ }
+
+ // Hall ceiling beams and gothic chandeliers.
+ for(const z of [-20,0,20]){
+  box(interior,0,29.1,z,58,.8,.9,insideDark);
+ }
+ for(const x of [-28,28]){
+  box(interior,x,29.1,0,.8,.8,48,insideDark);
+ }
+ // Tall gothic ceiling ribs.
+ for(let i=-2;i<=2;i++){
+  box(interior,i*10,28.2,0,.28,1.5,47,insideGold);
+ }
+ const chandelier=group(interior,0,12,0);
+ cyl(chandelier,0,0,0,.35,.5,1.2,insideGold);
+ for(let i=0;i<6;i++){
+  const a=i*Math.PI/3;
+  const x=Math.cos(a)*2.4,z=Math.sin(a)*2.4;
+  cyl(chandelier,x,-.5,z,.12,.16,1.8,insideGold);
+  const flame=new THREE.Mesh(
+   new THREE.SphereGeometry(.38,10,8),
+   new THREE.MeshBasicMaterial({color:"#ffb34d"})
+  );
+  flame.position.set(x,-1.35,z);
+  chandelier.add(flame);
+  const glow=new THREE.PointLight("#ff9b45",.55,20);
+  glow.position.copy(flame.position);
+  chandelier.add(glow);
+ }
+
+ // Grand staircase with two rising flights and a landing.
+ for(let i=0;i<10;i++){
+  box(interior,-7+i*.72, .35+i*.55, 8-i*.9,
+      5,.7,2.1,"#756a70");
+  box(interior,7-i*.72, .35+i*.55, 8-i*.9,
+      5,.7,2.1,"#756a70");
+ }
+ box(interior,0,6.1,-1,12,.6,5,"#665c64");
+ for(const x of [-5.5,5.5]){
+  for(let i=0;i<7;i++){
+   const rail=box(interior,x,3.5+i*.45,5-i*.85,
+                  .18,.18,.18,insideGold);
+   rail.rotation.x=-.45;
+  }
+ }
+
+ // Room divider walls, leaving openings for movement between rooms.
+ box(interior,-17,6,-1,.6,12,18,insideDark);
+ box(interior,17,6,-1,.6,12,18,insideDark);
+ box(interior,0,6,-12,34,12,.6,insideDark);
+ box(interior,0,6,12,34,12,.6,insideDark);
+
+
+ // SECOND FLOOR: upper gallery overlooking the grand hall.
+ // Four gallery wings leave a large open void above the staircase.
+ box(interior,-23,16.2,0,10,.65,37,insideWood);
+ box(interior,23,16.2,0,10,.65,37,insideWood);
+ box(interior,0,16.2,-19,36,.65,8,insideWood);
+ box(interior,0,16.2,19,36,.65,8,insideWood);
+
+ // Ornate upper gallery railings.
+ for(const side of [-1,1]){
+  box(interior,side*18,17.25,0,.22,1.5,37,insideGold);
+  for(let z=-17;z<=17;z+=2){
+   box(interior,side*18,17.05,z,.13,1.15,.13,insideGold);
+  }
+ }
+ for(const z of [-15,15]){
+  box(interior,0,17.25,z,36,.22,.22,insideGold);
+  for(let x=-16;x<=16;x+=2){
+   box(interior,x,17.05,z,.13,1.15,.13,insideGold);
+  }
+ }
+
+ // Upper floor room doors and gothic wall panels.
+ for(const side of [-1,1]){
+  for(const z of [-11,0,11]){
+   box(interior,side*27,21,z,1,7,4,insideDark);
+   box(interior,side*26.42,21,z, .12,5.8,2.7,insideGold);
+  }
+ }
+ // Tall stained-glass panels above the gallery.
+ for(const x of [-12,-4,4,12]){
+  const pane=box(interior,x,23.5,-23.45,3.1,8,.18,"#70213a");
+  pane.material.emissive.set("#7c1836");
+  pane.material.emissiveIntensity=.55;
+  box(interior,x,23.5,-23.3,.16,8.3,.18,insideGold);
+ }
+
+ // Upper gallery lanterns.
+ for(const x of [-22,22]){
+  for(const z of [-12,12]){
+   const lantern=group(interior,x,21,z);
+   box(lantern,0,0,0,.65,.9,.65,insideGold);
+   const glow=new THREE.PointLight("#ffb66b",.65,24);
+   glow.position.set(0,-.2,0);
+   lantern.add(glow);
+  }
+ }
+
+ // Library on the left: shelves, books and reading table.
+ box(interior,-22,3,-2,10,.5,12,"#302a30");
+ for(const z of [-7,-3,1,5]){
+  box(interior,-27,6,z,.7,10,3,insideWood);
+  for(let y=2;y<=10;y+=1.4){
+   box(interior,-26.5,y,z,.45,.12,2.7,insideGold);
+   for(let b=0;b<5;b++){
+    box(interior,-26.4,y+.55,z-1+b*.48,
+        .22,.9,.35,
+        ["#6d2832","#34475b","#75603a","#4b5945"][b%4]);
+   }
+  }
+ }
+ box(interior,-21,2,-1,5,.6,4,insideWood);
+ box(interior,-21,3,-1,5,.15,4,insideGold);
+
+ // Haunted bedroom on the right.
+ box(interior,22,2,-2,11,.5,12,"#393139");
+ box(interior,22,2.2,-4,7,1,5,insideWood);
+ box(interior,22,4,-5.7,7,3,.5,"#6a515c");
+ box(interior,22,3,-1,7,.5,5,"#5a424c");
+ for(const x of [18,26]){
+  box(interior,x,2.5,-9,1.2,2,1.2,insideWood);
+  const lamp=new THREE.PointLight("#d18a55",.45,14);
+  lamp.position.set(x,4,-9);
+  interior.add(lamp);
+ }
+
+ // Kitchen and dining room at the rear.
+ box(interior,0,2,-18,14,.5,10,"#38343a");
+ box(interior,-5,3,-20,7,2,2,insideWood);
+ box(interior,5,3,-20,7,2,2,insideWood);
+ box(interior,0,3,-16,8,.7,4,"#5b4c48");
+ for(const x of [-3,3]){
+  box(interior,x,1,-13,.5,2,.5,insideWood);
+ }
+ box(interior,0,2,-17,12,.3,6,insideGold);
+
+ // Living room at the front.
+ box(interior,0,2,18,16,.5,10,"#3c343b");
+ for(const x of [-6,6]){
+  box(interior,x,2.5,19,5,1.5,2.2,"#573b43");
+  box(interior,x,3.5,18,5,.5,2.5,"#76515b");
+ }
+ box(interior,0,3,20,4,.5,3,insideWood);
+ // Cold fireplace with eerie blue glow.
+ box(interior,0,4,23,5,7,.8,insideDark);
+ box(interior,0,3.3,22.45,2.5,3,.2,"#10131b");
+ const fireGlow=new THREE.PointLight("#668bc4",.7,22);
+ fireGlow.position.set(0,4,20);
+ interior.add(fireGlow);
+
+ // Basement entrance and visible descending steps.
+ box(interior,-22,-.8,17,10,.3,9,"#29252c");
+ for(let i=0;i<7;i++){
+  box(interior,-22,-.6-i*.55,15-i*1.05,5,.5,1.8,"#62575e");
+ }
+ const basementGlow=new THREE.PointLight("#a52b45",.8,24);
+ basementGlow.position.set(-22,-4,8);
+ interior.add(basementGlow);
+
+ // Interior windows with moonlit red glass.
+ for(const x of [-12,12]){
+  for(const z of [-19,19]){
+   const glass=box(interior,x,8,z,3,5,.25,"#7d172c");
+   glass.material.emissive.set("#8f1830");
+   glass.material.emissiveIntensity=.45;
+   box(interior,x,8,z+.2,.22,5.5,.25,insideGold);
+   box(interior,x,8,z+.22,3.5,.2,.25,insideGold);
+  }
+ }
+
+
+ // LARGE SPIDER WEBS: ceiling corners, balcony and dark room corners.
+ const webMaterial=new THREE.LineBasicMaterial({
+  color:"#b9b4bd",transparent:true,opacity:.52
+ });
+ function addSpiderWeb(parent,x,y,z,size,rotationY=0){
+  const web=group(parent,x,y,z);
+  web.rotation.y=rotationY;
+  const count=9;
+  for(let i=0;i<count;i++){
+   const a=i*Math.PI*2/count;
+   const points=[
+    new THREE.Vector3(0,0,0),
+    new THREE.Vector3(Math.cos(a)*size,Math.sin(a)*size,0)
+   ];
+   const geo=new THREE.BufferGeometry().setFromPoints(points);
+   web.add(new THREE.Line(geo,webMaterial));
+  }
+  for(const r of [.28,.52,.76,1]){
+   const points=[];
+   for(let i=0;i<=count;i++){
+    const a=i*Math.PI*2/count;
+    const bend=(i%2===0?1:.88)*r*size;
+    points.push(new THREE.Vector3(Math.cos(a)*bend,Math.sin(a)*bend,0));
+   }
+   const geo=new THREE.BufferGeometry().setFromPoints(points);
+   web.add(new THREE.Line(geo,webMaterial));
+  }
+  return web;
+ }
+ addSpiderWeb(interior,-27,28,-22,8,0);
+ addSpiderWeb(interior,27,28,-22,7,Math.PI/2);
+ addSpiderWeb(interior,-27,27,22,7,0);
+ addSpiderWeb(interior,27,27,22,8,Math.PI/2);
+ addSpiderWeb(interior,-17,25,-8,5,.4);
+ addSpiderWeb(interior,17,25,8,5,-.4);
+ addSpiderWeb(interior,-26,15,-17,4,0);
+ addSpiderWeb(interior,26,15,17,4,Math.PI/2);
+
+ // Hanging strands from the ceiling webs.
+ for(const x of [-25,-18,18,25]){
+  const strand=new THREE.BufferGeometry().setFromPoints([
+   new THREE.Vector3(x,27,0),
+   new THREE.Vector3(x+.8,22,1.2),
+   new THREE.Vector3(x+.3,19,1.5)
+  ]);
+  interior.add(new THREE.Line(strand,webMaterial));
+ }
+
+ // Soft room lighting; local lights remain independent of outdoor daylight.
+ for(const p of [[0,10,0],[-22,8,-2],[22,8,-2],[0,7,-18],[0,7,18]]){
+  const light=new THREE.PointLight("#d6a879",.7,48);
+  light.position.set(p[0],p[1],p[2]);
+  interior.add(light);
+ }
+
+ // Enlarge the interior independently while keeping exterior proportions intact.
+ interior.scale.setScalar(1.35);
+
+ root.userData.horrorFX={
+  ghost,treePivots,fogs,redLight1,redLight2,
+  mansion,interior,towerWin,moon,moonHalo,moonClouds,moonLight,streetLights,
+  bats,lastTime:0,
+  doorLeft,doorRight,doorTarget:0,batBurstStart:0
+ };
+}
+
 root.scale.setScalar(6);return root}
 function makeHero(x,shirt,skin,hair,style="boy"){
  const root=group(scene,x,0,0),body=group(root,0,1.1,0);
@@ -4544,6 +5977,32 @@ heroes.forEach(applyCharacterFootwearIdentity);
 heroes.forEach(captureCharacterFaceBases);
 heroes.forEach(applyCharacterSkinIdentity);
 
+
+// Taller anime proportions for every named character.
+// Profile values: stature, head, torso, legs.
+function applyTallAnimeProportions(h){
+ const profiles = {"Aarav": [1.14, 0.91, 1.06, 1.08], "Mintu": [1.12, 0.9, 1.05, 1.08], "Meera": [1.12, 0.91, 1.06, 1.08], "Tara": [1.12, 0.91, 1.06, 1.08], "Arjun": [1.16, 0.9, 1.06, 1.1], "Anaya": [1.13, 0.91, 1.06, 1.08], "Rohan": [1.15, 0.91, 1.06, 1.09], "Kiara": [1.12, 0.91, 1.06, 1.08], "Zayan": [1.16, 0.9, 1.06, 1.1], "Luma": [1.1, 0.92, 1.05, 1.07], "Dadaji": [1.08, 0.94, 1.04, 1.05], "Mother": [1.13, 0.92, 1.06, 1.08], "Father": [1.16, 0.91, 1.07, 1.09], "Chotu": [1.0, 0.98, 1.02, 1.03], "Nisha": [1.1, 0.93, 1.05, 1.07], "Dev": [1.15, 0.91, 1.06, 1.09], "Dr Tara": [1.13, 0.92, 1.06, 1.08], "Veer": [1.17, 0.9, 1.07, 1.1], "King Rey": [1.17, 0.9, 1.07, 1.1], "Queen Mira": [1.14, 0.91, 1.06, 1.09], "Robo": [1.15, 0.92, 1.07, 1.09], "Kaito": [1.15, 0.91, 1.06, 1.09], "Aira": [1.12, 0.92, 1.05, 1.08], "Fufu": [1.08, 0.94, 1.04, 1.05], "Arin": [1.13, 0.92, 1.06, 1.08]};
+
+ const q=profiles[h.name];
+ if(!q)return;
+
+ const [stature,head,torso,legs]=q;
+
+ // Increase overall height while preserving individual height differences.
+ h.root.scale.y*=stature;
+
+ // Reduce the head silhouette relative to the body.
+ h.head.scale.multiplyScalar(head);
+
+ // Slightly lengthen the upper body.
+ h.torso.scale.y*=torso;
+
+ // Lengthen the animated leg rigs without replacing their joints.
+ h.legs.forEach(l=>{l.scale.y*=legs});
+}
+
+heroes.forEach(applyTallAnimeProportions);
+
 // Uniformly enlarge every character after all individual character presets.
 heroes.forEach(h=>{
  h.root.scale.multiplyScalar(4);
@@ -5075,7 +6534,180 @@ function setupJoystick(){
 }
 
 let natureUpdateAccumulator=0,skyUpdateAccumulator=0;
-function animate(){requestAnimationFrame(animate);if(document.hidden){clock.getDelta();return}const dt=Math.min(clock.getDelta(),.05),now=performance.now();skyUpdateAccumulator+=dt;if(skyUpdateAccumulator>=1/20){updateSkyClouds(skyUpdateAccumulator,now);skyUpdateAccumulator=0}if(importedMixer&&importedActive)importedMixer.update(dt);
+
+function updateHorrorWorld(dt,now){
+ const root=scene.userData.worlds?.horror;
+ if(!root?.visible)return;
+ const fx=root.userData.horrorFX;
+ if(!fx)return;
+
+ const t=now*.001;
+ const night=1-(fx.daylight??0);
+
+ // Smooth automatic door movement.
+ const doorAmount=fx.doorTarget??0;
+ if(fx.doorLeft)fx.doorLeft.rotation.y=-1.28*doorAmount;
+ if(fx.doorRight)fx.doorRight.rotation.y=1.28*doorAmount;
+
+ // Bats burst out through the doorway after the player enters.
+ const burstAge=t-(fx.batBurstStart||0);
+ if(fx.batBurstStart&&burstAge>=0&&burstAge<5.5){
+  const u=Math.min(1,burstAge/5.5);
+  fx.bats.forEach((bat,i)=>{
+   const spread=(i-4.5);
+   bat.root.position.set(
+    spread*1.1+Math.sin(t*5+i)*2.5,
+    8+u*20+Math.sin(t*7+i)*2.5,
+    -7+u*62
+   );
+   bat.root.rotation.y=Math.sin(t*3+i)*.9;
+   const flap=Math.sin(t*10+i)*.85;
+   bat.left.rotation.z=flap;
+   bat.right.rotation.z=-flap;
+  });
+ }
+ const ghost=fx.ghost;
+ const gp=ghost.userData.phase;
+
+ // Wandering flying ghost.
+ ghost.position.x=Math.sin(t*.21+gp)*31+
+                  Math.sin(t*.47+gp)*9;
+ ghost.position.z=2+Math.cos(t*.17+gp)*34+
+                  Math.sin(t*.31+gp)*9;
+ ghost.position.y=ghost.userData.baseY+
+                  Math.sin(t*.43+gp)*8+
+                  Math.sin(t*.91+gp)*3;
+ ghost.rotation.z=Math.sin(t*.7+gp)*.2;
+ ghost.rotation.y=Math.sin(t*.35+gp)*.75;
+
+ // Ten independently flying bats.
+ fx.bats.forEach((bat,i)=>{
+  const v=bat.root.userData;
+  const phase=t*(.24+i*.012)+v.phase;
+  bat.root.position.set(
+   v.centerX+Math.sin(phase)*v.radius,
+   v.baseY+Math.sin(phase*1.7)*5,
+   v.centerZ+Math.cos(phase*.83)*19
+  );
+  bat.root.rotation.y=Math.sin(phase)*.8;
+  const flap=Math.sin(t*8+v.phase)*.75;
+  bat.left.rotation.z=flap;
+  bat.right.rotation.z=-flap;
+ });
+
+ // Gentle tree movement.
+ fx.treePivots.forEach((tree,i)=>{
+  tree.rotation.z=tree.userData.baseRotation+
+   Math.sin(t*.62+i*1.8)*.035;
+  tree.rotation.x=Math.sin(t*.43+i)*.018;
+ });
+
+ // Moving fog.
+ fx.fogs.forEach((fog,i)=>{
+  fog.position.x=fog.userData.baseX+
+   Math.sin(t*.19+fog.userData.phase)*5;
+  fog.position.z=fog.userData.baseZ+
+   Math.cos(t*.16+fog.userData.phase)*2.5;
+  fog.material.opacity=.045+
+   (Math.sin(t*.7+i)*.5+.5)*.045;
+ });
+
+ // Red horror lights remain visible, stronger at night.
+ const pulse=.5+.5*Math.sin(t*1.8);
+ fx.redLight1.intensity=.35+night*(1.5+pulse*.8);
+ fx.redLight2.intensity=.3+night*(1.3+(1-pulse)*.7);
+ fx.towerWin.material.emissiveIntensity=.25+night*(.8+pulse);
+
+ // Moonlight follows Day/Night slider.
+ fx.moonLight.intensity=night*
+  (1.35+(.5+.5*Math.sin(t*.28))*.35);
+ fx.moonHalo.material.opacity=night*
+  (.12+(.5+.5*Math.sin(t*.22))*.09);
+
+ // Slow moving clouds in front of the moon.
+ fx.moonClouds.forEach((cloud,i)=>{
+  cloud.position.x=-20+i*24+Math.sin(t*.10+i)*7;
+  cloud.position.y=51+(i%2)*4+Math.sin(t*.16+i)*1.2;
+ });
+
+ // Street lamps become brighter at night and gently flicker.
+ fx.streetLights.forEach((light,i)=>{
+  const flicker=Math.sin(t*1.7+i*2.1)*.12+
+                 Math.sin(t*.53+i*4)*.08;
+  // Lamps stay gently lit in daytime and glow strongly at night.
+  light.intensity=.65+night*(1.35+flicker);
+  if(light.userData.bulb){
+   light.userData.bulb.material.color.set(
+    night>.35?"#ffe09a":"#fff0c9"
+   );
+  }
+  if(light.userData.halo){
+   light.userData.halo.material.opacity=.10+night*.13;
+  }
+ });
+}
+
+function animate(){requestAnimationFrame(animate);if(document.hidden){clock.getDelta();return}const dt=Math.min(clock.getDelta(),.05),now=performance.now();updateHorrorWorld(dt,now);const schoolFX=scene.userData.worlds?.school?.userData?.schoolFX;if(schoolFX){for(const b of schoolFX.birds){const u=b.userData,t=now*.00035+u.phase;b.position.x=u.baseX+Math.sin(t)*7;b.position.y=u.baseY+Math.sin(t*1.7)*1.5;b.position.z=u.baseZ+Math.cos(t*.8)*4;u.left.rotation.z=Math.sin(now*.009+u.phase)*.65;u.right.rotation.z=-Math.sin(now*.009+u.phase)*.65;}}
+const marketFX=scene.userData.worlds?.market?.userData?.marketFX;
+if(marketFX&&world==="market"){
+ const shops=marketFX.people.length?scene.userData.worlds.market.userData.shopList:null;
+ for(const person of marketFX.people){
+  const u=person.userData.marketPerson;
+  const t=now*.004+u.phase;
+
+  if(u.seller){
+   // Shopkeeper stays at their own counter and serves customers.
+   u.leftArm.rotation.x=Math.sin(t*1.5)*.12;
+   u.rightArm.rotation.x=-.35+Math.sin(t*1.8)*.3;
+   u.leftLeg.rotation.x=0;
+   u.rightLeg.rotation.x=0;
+   continue;
+  }
+
+  if(!u.shopping)continue;
+  const shop=marketFX.shops[u.shopIndex];
+  if(!shop)continue;
+
+  if(u.phaseState==="buy"){
+   u.waitTimer-=dt;
+   u.leftArm.rotation.x=-.65+Math.sin(t*2)*.15;
+   u.rightArm.rotation.x=-.8+Math.sin(t*2+1)*.18;
+   u.leftLeg.rotation.x=0;
+   u.rightLeg.rotation.x=0;
+   if(u.waitTimer<=0){
+    u.shopIndex=(u.shopIndex+1)%marketFX.shops.length;
+    u.phaseState="walk";
+   }
+  }else{
+   const targetX=shop.x;
+   const targetZ=shop.z+shop.front*10.5;
+   const dx=targetX-person.position.x;
+   const dz=targetZ-person.position.z;
+   const distance=Math.sqrt(dx*dx+dz*dz);
+
+   if(distance<1.25){
+    u.phaseState="buy";
+    u.waitTimer=2.8+(u.shopIndex%3)*.7;
+    u.leftArm.rotation.x=-.6;
+    u.rightArm.rotation.x=-.6;
+    u.leftLeg.rotation.x=0;
+    u.rightLeg.rotation.x=0;
+   }else{
+    const step=Math.min(distance,u.walkSpeed*dt);
+    person.position.x+=(dx/distance)*step;
+    person.position.z+=(dz/distance)*step;
+    person.rotation.y=Math.atan2(dx,dz);
+    const walk=Math.sin(t*3.2);
+    u.leftLeg.rotation.x=walk*.48;
+    u.rightLeg.rotation.x=-walk*.48;
+    u.leftArm.rotation.x=-walk*.3;
+    u.rightArm.rotation.x=walk*.3;
+   }
+  }
+  if(u.bag)u.bag.rotation.z=Math.sin(t*2)*.1;
+ }
+}
+skyUpdateAccumulator+=dt;if(skyUpdateAccumulator>=1/20){updateSkyClouds(skyUpdateAccumulator,now);skyUpdateAccumulator=0}if(importedMixer&&importedActive)importedMixer.update(dt);
 if((Math.abs(joystickX)>.08||Math.abs(joystickY)>.08)&&selected>=0&&heroes[selected]?.onMap){
  continuousMove=false;
  const h=heroes[selected];
@@ -5417,6 +7049,35 @@ function applySunTime(value){
   }
  });
 
+ if(world==="horror"){
+  const horrorNight=1-daylight;
+
+  // Bright cloudy daytime, dark blue horror night.
+  scene.background.set("#080b16");
+  scene.background.lerp(new THREE.Color("#8295a8"),daylight);
+
+  if(scene.fog){
+   scene.fog.color.set("#17131e");
+   scene.fog.color.lerp(new THREE.Color("#788797"),daylight);
+  }
+
+  // Day/Night slider controls actual Horror world brightness.
+  sun.intensity=.12+2.65*daylight;
+  hemi.intensity=.48+1.8*daylight;
+  sun.color.set(daylight>.45?"#fff0dc":"#aabce0");
+  hemi.color.set(daylight>.45?"#eaf5ff":"#9aafd8");
+
+  const fx=scene.userData.worlds?.horror?.userData?.horrorFX;
+  if(fx){
+   fx.daylight=daylight;
+   if(fx.moon)fx.moon.visible=horrorNight>.2;
+   if(fx.moonHalo)fx.moonHalo.visible=horrorNight>.2;
+   if(fx.moonLight)fx.moonLight.intensity=horrorNight*1.7;
+  }
+
+  if(sky)sky.sunVisual.visible=elevation>-.12;
+ }
+
  const label=$("sunTimeLabel");
  if(label){
   label.textContent=
@@ -5484,7 +7145,181 @@ function initNatureAnimationControls(){
  applyNatureAnimationState();
 }
 
-function setWorld(w){world=w;Object.entries(scene.userData.worlds).forEach(([k,g])=>g.visible=k===w);scene.background.set(w==="beach"?"#8bd5ed":"#94c9ee");applySunTime(Number($("sunTime").value));$("worldLabel").textContent=({village:"🌳 Story Village",city:"🏙️ Cartoon City",beach:"🏖️ Sunny Beach"})[w];document.querySelectorAll("[data-world]").forEach(b=>b.classList.toggle("active",b.dataset.world===w));camera.position.set(w==="village"?460:108,w==="village"?390:78,w==="village"?540:150);camera.lookAt(0,0,0)}
+
+let horrorAudio=null;
+function toggleHorrorSound(){
+ const button=document.getElementById("horrorSoundToggle");
+ if(!button)return;
+ if(horrorAudio){
+  try{horrorAudio.context.close()}catch(e){}
+  horrorAudio=null;
+  button.textContent="🔇 Horror Sound: OFF";
+  button.classList.remove("active");
+  return;
+ }
+ const AudioCtx=window.AudioContext||window.webkitAudioContext;
+ if(!AudioCtx){
+  button.textContent="Sound not supported";
+  return;
+ }
+ try{
+  const context=new AudioCtx();
+  const master=context.createGain();
+  master.gain.value=.0001;
+  master.connect(context.destination);
+
+  const low=context.createOscillator();
+  low.type="sine";
+  low.frequency.value=48;
+  const lowGain=context.createGain();
+  lowGain.gain.value=.16;
+  low.connect(lowGain).connect(master);
+
+  const high=context.createOscillator();
+  high.type="sine";
+  high.frequency.value=71;
+  const highGain=context.createGain();
+  highGain.gain.value=.045;
+  high.connect(highGain).connect(master);
+
+  const lfo=context.createOscillator();
+  lfo.frequency.value=.11;
+  const lfoGain=context.createGain();
+  lfoGain.gain.value=.045;
+  lfo.connect(lfoGain).connect(lowGain.gain);
+
+  low.start();high.start();lfo.start();
+  master.gain.setTargetAtTime(.22,context.currentTime,1.8);
+  horrorAudio={context,master,low,high,lfo};
+  button.textContent="🔊 Horror Sound: ON";
+  button.classList.add("active");
+ }catch(err){
+  button.textContent="Sound unavailable";
+ }
+}
+
+
+function enterHorrorInterior(){
+ const fx=scene.userData.worlds?.horror?.userData?.horrorFX;
+ if(world!=="horror"||!fx?.interior){
+  msg("Pehle Horror world open karo.");
+  return;
+ }
+ follow=false;
+ farFollow=false;
+ fx.doorTarget=1;
+ fx.batBurstStart=performance.now()*.001;
+ fx.bats.forEach((bat,i)=>{
+  bat.root.position.set((i-4.5)*1.1,8+i*.25,-7);
+ });
+ fx.mansion.visible=false;
+ fx.interior.visible=true;
+ scene.userData.horrorInteriorMode=true;
+ scene.userData.horrorInteriorPrevFov=camera.fov;
+ camera.fov=58;
+ camera.updateProjectionMatrix();
+ // Wide, elevated view: the high ceiling, gallery and staircase stay in frame.
+ camera.position.set(0,225,510);
+ camera.lookAt(0,78,0);
+ $("enterHorrorInterior").hidden=true;
+ $("exitHorrorInterior").hidden=false;
+ $("worldLabel").textContent="🏚️ Haunted Mansion · Interior";
+ msg("Mansion ke andar aa gaye. Camera drag aur zoom se rooms explore karo.");
+}
+function exitHorrorInterior(){
+ const fx=scene.userData.worlds?.horror?.userData?.horrorFX;
+ if(fx){
+  fx.interior.visible=false;
+  fx.mansion.visible=true;
+  fx.doorTarget=0;
+  fx.batBurstStart=0;
+ }
+ if(scene.userData.horrorInteriorPrevFov){
+  camera.fov=scene.userData.horrorInteriorPrevFov;
+  camera.updateProjectionMatrix();
+  scene.userData.horrorInteriorPrevFov=null;
+ }
+ scene.userData.horrorInteriorMode=false;
+ $("enterHorrorInterior").hidden=false;
+ $("exitHorrorInterior").hidden=true;
+ camera.position.set(0,112,535);
+ camera.lookAt(0,18,-15);
+ $("worldLabel").textContent="👻 Haunted Bungalow";
+ msg("Mansion ke bahar aa gaye.");
+}
+
+
+function enterSchoolInterior(){
+ const fx=scene.userData.worlds?.school?.userData?.schoolFX;
+ if(world!=="school"||!fx){msg("Pehle School map open karo.");return}
+ follow=false;farFollow=false;
+ fx.doorTarget=1;
+ fx.campus.visible=false;
+ fx.interior.visible=true;
+ scene.userData.schoolInteriorMode=true;
+ camera.position.set(0,145,300);
+ camera.lookAt(0,48,0);
+ $("enterSchoolInterior").hidden=true;
+ $("exitSchoolInterior").hidden=false;
+ $("worldLabel").textContent="🏫 School · Interior";
+ msg("School ke andar aa gaye. Camera drag aur zoom se rooms explore karo.");
+}
+function exitSchoolInterior(){
+ const fx=scene.userData.worlds?.school?.userData?.schoolFX;
+ if(fx){
+  fx.interior.visible=false;
+  fx.campus.visible=true;
+  fx.doorTarget=0;
+ }
+ scene.userData.schoolInteriorMode=false;
+ $("enterSchoolInterior").hidden=false;
+ $("exitSchoolInterior").hidden=true;
+ camera.position.set(0,100,190);
+ camera.lookAt(0,0,0);
+ $("worldLabel").textContent="🏫 School Campus";
+ msg("School campus ke bahar aa gaye.");
+}
+
+function setWorld(w){
+ const soundButton=document.getElementById("horrorSoundToggle");
+ if(soundButton&&!soundButton.dataset.bound){soundButton.dataset.bound="1";soundButton.addEventListener("click",toggleHorrorSound)}
+ if(!scene.userData.worlds[w]){
+  if(w==="horror"||w==="school"||w==="market"){
+   msg(w==="market"?"Preparing Shopping Market...":w==="school"?"Preparing School Campus...":"Preparing Haunted World...");
+   scene.userData.worlds[w]=buildWorld(w);
+  }else return;
+ }
+ if(scene.userData.schoolInteriorMode)exitSchoolInterior();if(scene.userData.horrorInteriorMode)exitHorrorInterior();
+ world=w;
+ Object.entries(scene.userData.worlds).forEach(([k,g])=>g.visible=k===w);
+ applySunTime(Number($("sunTime").value));
+ $("enterHorrorInterior").hidden=w!=="horror";
+ $("exitHorrorInterior").hidden=true;
+ $("enterSchoolInterior").hidden=w!=="school";
+ $("exitSchoolInterior").hidden=true;
+ $("worldLabel").textContent=({
+  village:"🌳 Story Village",
+  city:"🏙️ Cartoon City",
+  beach:"🏖️ Sunny Beach",
+  horror:"👻 Haunted Bungalow",
+  school:"🏫 School Campus",
+  market:"🛍️ Indian Shopping Market"
+ })[w];
+ document.querySelectorAll("[data-world]").forEach(b=>
+  b.classList.toggle("active",b.dataset.world===w)
+ );
+ const views={
+  village:[460,390,540,0,0,0],
+  city:[108,78,150,0,0,0],
+  beach:[108,78,150,0,0,0],
+  horror:[0,112,535,0,18,-15],
+  school:[0,100,190,0,0,0],
+  market:[0,105,165,0,0,0]
+ };
+ const v=views[w]||views.village;
+ camera.position.set(v[0],v[1],v[2]);
+ camera.lookAt(v[3],v[4],v[5]);
+}
 function applyLook(){const h=heroes[selected],shirt=$("shirt").value,skin=$("skin").value,hair=$("hair").value;h.body.traverse(o=>{if(o.isMesh&&o.userData.part==="shirt")o.material.color.set(shirt);if(o.isMesh&&o.userData.part==="skin")o.material.color.set(skin);if(o.isMesh&&o.userData.part==="hair")o.material.color.set(hair)});h.head.material.color.set(skin);h.base={shirt,skin,hair};msg("Character appearance updated.")}
 function startRecording(){
  if(!renderer.domElement.captureStream||!window.MediaRecorder){
@@ -5620,7 +7455,11 @@ $("characterFile").addEventListener("change",e=>{
 $("applyLook").addEventListener("click",applyLook);$("speak").addEventListener("click",()=>speak($("dialogue").value.trim()||"Namaste dost!"));$("voice").addEventListener("click",()=>{voice=!voice;$("voice").textContent=voice?"🔊 Voice: On":"🔇 Voice: Off";msg(voice?"Voice enabled.":"Voice disabled.")});
 $("conversation").addEventListener("click",()=>{const old=selected;selected=0;speak("Hello dost! Aaj kya karein?");setTimeout(()=>{selected=1;speak("Chalo ek naya adventure karte hain!")},2300);setTimeout(()=>selectHero(old),4700)});
 $("auto").addEventListener("click",()=>{auto=!auto;$("auto").textContent=auto?"⏸ Auto walk: On":"▶ Auto walk: Off";msg(auto?"Automatic walk started.":"Automatic walk paused.")});
-$("resetCamera").addEventListener("click",()=>{follow=false;farFollow=false;$("follow").textContent="👁 Follow: Off";$("farFollow").textContent="🎥 Far Follow: Off";camera.position.set(world==="village"?460:108,world==="village"?390:78,world==="village"?540:150);camera.lookAt(0,0,0)});
+$("enterHorrorInterior").addEventListener("click",enterHorrorInterior);
+$("exitHorrorInterior").addEventListener("click",exitHorrorInterior);
+$("enterSchoolInterior").addEventListener("click",enterSchoolInterior);
+$("exitSchoolInterior").addEventListener("click",exitSchoolInterior);
+$("resetCamera").addEventListener("click",()=>{follow=false;farFollow=false;$("follow").textContent="👁 Follow: Off";$("farFollow").textContent="🎥 Far Follow: Off";if(scene.userData.schoolInteriorMode){camera.position.set(0,145,300);camera.lookAt(0,48,0)}else if(scene.userData.horrorInteriorMode){camera.position.set(0,225,510);camera.lookAt(0,78,0)}else{camera.position.set(world==="village"?460:world==="horror"?0:108,world==="village"?390:world==="horror"?112:78,world==="village"?540:world==="horror"?535:150);camera.lookAt(0,world==="horror"?18:0,world==="horror"?-15:0)}});
 function setDefaultFollowOffset(){
  followOffset.set(0,22,42);
  if(selected>=0&&heroes[selected]?.onMap){
@@ -5939,6 +7778,7 @@ function buildTextVideoStory(prompt, count) {
  const matched = themes.filter(t => t.keys.some(k => q.includes(k)));
 
  const targetWorld =
+  has("horror","bhoot","ghost","haunted","dar","scary","भूत","चudail","witch") ? "horror" :
   has("beach","sea","ocean","samundar","sagar","समुद्र","समुंदर") ? "beach" :
   has("city","town","shehar","market","mall","शहर","बाजार") ? "city" :
   "village";
