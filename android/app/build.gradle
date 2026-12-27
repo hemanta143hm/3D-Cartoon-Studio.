@@ -9,7 +9,7 @@ android {
 }
 tasks.register('copyWeb', Sync) {
     into layout.buildDirectory.dir('web')
-    from('../../3D-Cartoon-Studio-V6') { include 'index.html', 'css/**', 'js/**', 'assets/**', 'models/**' }
+    from('../..') { include 'index.html', 'css/**', 'js/**', 'assets/**', 'models/**' }
     from('../vendor') { into 'vendor' }
 }
 preBuild.dependsOn 'copyWeb'
