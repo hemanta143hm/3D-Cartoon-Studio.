@@ -244,40 +244,142 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun gemini(id: Int, prompt: String) {
             thread {
                 var ok = false
-                val text = try {
+                var responseText = ""
+                var finalError = "Gemini ke sabhi models fail ho gaye."
+                var successfulModel = ""
+
+                try {
                     val key = readKey()
-                    if (key == null) "Settings mein Gemini API key add karo."
-                    else if (!online()) "Internet connection nahi hai."
-                    else {
-                        val c = URL("https://generativelanguage.googleapis.com/v1beta/models/${Uri.encode(model())}:generateContent").openConnection() as HttpURLConnection
-                        c.requestMethod = "POST"
-                        c.connectTimeout = 20000
-                        c.readTimeout = 120000
-                        c.doOutput = true
-                        c.setRequestProperty("Content-Type", "application/json")
-                        c.setRequestProperty("x-goog-api-key", key)
+                    if (key == null) {
+                        finalError = "Settings mein Gemini API key add karo."
+                    } else if (!online()) {
+                        finalError = "Internet connection nahi hai."
+                    } else {
+                        val primary = model().trim()
+                        val models = listOf(
+                            primary,
+                            "gemini-3.5-flash-lite",
+                            "gemini-3.5-flash"
+                        ).filter { it.isNotBlank() }.distinct()
+
                         val body = JSONObject()
-                            .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-                            .put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
-                        c.outputStream.use { it.write(body.toString().toByteArray()) }
-                        val code = c.responseCode
-                        if (code == 200) {
-                            val parts = JSONObject(c.inputStream.bufferedReader().readText()).getJSONArray("candidates")
-                                .getJSONObject(0).getJSONObject("content").getJSONArray("parts")
-                            ok = true
-                            (0 until parts.length()).joinToString("") { parts.getJSONObject(it).optString("text") }
-                        } else {
-                            val err = c.errorStream?.bufferedReader()?.readText().orEmpty()
-                            when {
-                                code == 429 -> "Quota / rate limit khatam. Thodi der baad try karo."
-                                code == 401 || code == 403 || err.contains("API_KEY_INVALID") -> "API key galat hai ya permission nahi hai."
-                                code == 404 -> "Model nahi mila. Settings mein model badlo."
-                                else -> "Gemini error $code. Dobara try karo."
+                            .put("contents", JSONArray().put(
+                                JSONObject().put("parts", JSONArray().put(
+                                    JSONObject().put("text", prompt)
+                                ))
+                            ))
+                            .put("generationConfig",
+                                JSONObject().put("responseMimeType", "application/json")
+                            ).toString()
+
+                        var stopAll = false
+
+                        for (candidate in models) {
+                            if (ok || stopAll) break
+
+                            val maxAttempts = if (candidate == primary) 2 else 1
+                            var attempt = 0
+
+                            while (attempt < maxAttempts && !ok && !stopAll) {
+                                attempt++
+                                var connection: HttpURLConnection? = null
+
+                                try {
+                                    connection = (URL(
+                                        "https://generativelanguage.googleapis.com/v1beta/models/${Uri.encode(candidate)}:generateContent"
+                                    ).openConnection() as HttpURLConnection).apply {
+                                        requestMethod = "POST"
+                                        connectTimeout = 15000
+                                        readTimeout = 45000
+                                        doOutput = true
+                                        setRequestProperty("Content-Type", "application/json")
+                                        setRequestProperty("x-goog-api-key", key)
+                                    }
+
+                                    connection.outputStream.use {
+                                        it.write(body.toByteArray(Charsets.UTF_8))
+                                    }
+
+                                    val code = connection.responseCode
+
+                                    if (code == 200) {
+                                        val result = JSONObject(
+                                            connection.inputStream.bufferedReader().use { it.readText() }
+                                        )
+                                        val candidates = result.optJSONArray("candidates")
+                                        val parts = candidates?.optJSONObject(0)
+                                            ?.optJSONObject("content")?.optJSONArray("parts")
+
+                                        val answer = if (parts != null) {
+                                            (0 until parts.length()).joinToString("") {
+                                                parts.optJSONObject(it)?.optString("text", "").orEmpty()
+                                            }
+                                        } else ""
+
+                                        if (answer.isNotBlank()) {
+                                            responseText = answer
+                                            successfulModel = candidate
+                                            ok = true
+                                        } else {
+                                            finalError = "Gemini ne empty response diya. Doosra model try ho raha hai."
+                                        }
+                                    } else {
+                                        val err = connection.errorStream
+                                            ?.bufferedReader()?.use { it.readText() }.orEmpty()
+
+                                        finalError = when (code) {
+                                            400 -> "Gemini request invalid hai: $err"
+                                            401, 403 -> "API key galat hai ya API permission nahi hai."
+                                            404 -> "Model $candidate available nahi hai. Backup try ho raha hai."
+                                            429 -> "Model quota/rate limit. Backup model try ho raha hai."
+                                            500, 502, 503, 504 -> "Gemini server error $code. Retry/fallback try ho raha hai."
+                                            else -> "Gemini error $code: $err"
+                                        }
+
+                                        if (code == 401 || code == 403 || code == 400) {
+                                            stopAll = true
+                                        }
+                                    }
+                                } catch (e: Exception) {
+                                    finalError = when (e) {
+                                        is java.net.SocketTimeoutException -> "Gemini response timeout."
+                                        is java.net.UnknownHostException -> "Internet/DNS connection problem."
+                                        else -> "Network error: ${e.javaClass.simpleName}"
+                                    }
+                                } finally {
+                                    connection?.disconnect()
+                                }
+
+                                if (!ok && !stopAll && attempt < maxAttempts) {
+                                    try {
+                                        Thread.sleep(1200L * attempt)
+                                    } catch (_: InterruptedException) {
+                                        Thread.currentThread().interrupt()
+                                        stopAll = true
+                                    }
+                                }
                             }
                         }
+
+                        if (!ok && !stopAll) {
+                            finalError += " Sabhi available models try kar liye."
+                        }
                     }
-                } catch (e: Exception) { "Network ya response error: ${e.javaClass.simpleName}" }
-                runOnUiThread { web.evaluateJavascript("window.onGemini($id,$ok,${JSONObject.quote(text)})", null) }
+                } catch (e: Exception) {
+                    finalError = "AI error: ${e.javaClass.simpleName}"
+                }
+
+                if (ok) {
+                    android.util.Log.i("GeminiFallback", "Success model: $successfulModel")
+                }
+
+                val output = if (ok) responseText else finalError
+                runOnUiThread {
+                    web.evaluateJavascript(
+                        "window.onGemini($id,$ok,${JSONObject.quote(output)})",
+                        null
+                    )
+                }
             }
         }
     }
