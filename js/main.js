@@ -1830,7 +1830,4266 @@ function villageRoad(root,points,width,color="#9b8b79"){
  }
 }
 
+
+function createAmbientLife(root,kind){
+ const dogs=[],birds=[];
+ const dogMaps=["city","beach","market","newvillage","farm","restaurant","amusement","wedding","modernhouse"];
+ const birdMaps=["city","beach","market","newvillage","farm","forest","waterfall","airport","railway","amusement","wedding","modernhouse","restaurant"];
+
+ if(dogMaps.includes(kind)){
+  for(let i=0;i<2;i++){
+   const dog=group(root,-12+i*24,0,-8+i*12);
+   const brown=i===0?"#b98250":"#e8c99b";
+   const body=mesh(dog,new THREE.SphereGeometry(.34,10,8),brown,0,.48,0);
+   body.scale.set(1.25,.85,.8);
+   sphere(dog,0,.72,.27,.25,brown);
+   sphere(dog,0,.62,.48,.14,"#f0d6b0");
+   sphere(dog,0,.78,.49,.035,"#171717");
+   for(const side of [-1,1]){
+    sphere(dog,side*.17,.92,.22,.09,brown);
+    sphere(dog,side*.17,.94,.24,.035,"#282020");
+   }
+   const legs=[];
+   for(const x of [-.2,.2]){
+    for(const z of [-.22,.22]){
+     const leg=group(dog,x,.32,z);
+     mesh(leg,new THREE.CylinderGeometry(.065,.055,.32,7),brown,0,-.08,0);
+     legs.push(leg);
+    }
+   }
+   const tail=group(dog,0,.57,-.37);
+   mesh(tail,new THREE.CylinderGeometry(.035,.07,.35,7),brown,0,.15,-.12);
+   tail.rotation.x=-.65;
+   dogs.push({
+    root:dog,legs,tail,phase:Math.random()*6,
+    speed:.65+Math.random()*.35,
+    timer:Math.random()*3,
+    pause:0,moving:false,
+    target:new THREE.Vector3(
+     -12+i*24,0,-8+i*12
+    )
+   });
+  }
+ }
+
+ if(birdMaps.includes(kind)){
+  const colours=["#e7a83e","#58b9e8","#e58aa9","#7fc58a","#b59ae8","#f2d16b"];
+  for(let i=0;i<5;i++){
+   const bird=group(root,-18+Math.random()*36,7+Math.random()*5,-18+Math.random()*36);
+   const colour=colours[i%colours.length];
+   const body=mesh(bird,new THREE.SphereGeometry(.16,9,8),colour,0,0,0);
+   body.scale.set(.8,.8,1.35);
+   sphere(bird,0,.09,.16,.105,colour);
+   sphere(bird,0,.08,.27,.025,"#202020");
+   const wings=[];
+   for(const side of [-1,1]){
+    const pivot=group(bird,side*.12,.025,0);
+    const wing=mesh(pivot,new THREE.SphereGeometry(1,8,7),colour,side*.12,0,0);
+    wing.scale.set(.18,.025,.28);
+    wings.push({pivot,side});
+   }
+   birds.push({
+    root:bird,wings,phase:Math.random()*6,
+    speed:2.2+Math.random()*1.5,
+    timer:Math.random()*4,
+    target:new THREE.Vector3(
+     -20+Math.random()*40,
+     6+Math.random()*6,
+     -20+Math.random()*40
+    )
+   });
+  }
+ }
+
+ root.userData.ambientFX={dogs,birds};
+}
+
+function updateAmbientLife(root,dt,now){
+ const fx=root?.userData?.ambientFX;
+ if(!fx)return;
+ dt=Math.min(Math.max(dt,0),.05);
+ const t=now*.001;
+
+ for(const d of fx.dogs){
+  d.phase+=dt;
+  if(d.pause>0){
+   d.pause-=dt;
+   d.moving=false;
+  }else{
+   d.timer-=dt;
+   if(d.timer<=0&&!d.moving){
+    d.target.set(-24+Math.random()*48,0,-24+Math.random()*48);
+    d.moving=true;
+    d.timer=2+Math.random()*3;
+   }
+  }
+
+  const dx=d.target.x-d.root.position.x;
+  const dz=d.target.z-d.root.position.z;
+  const distance=Math.hypot(dx,dz);
+  if(d.moving&&distance>.2){
+   const step=Math.min(distance,d.speed*dt);
+   d.root.position.x+=dx/distance*step;
+   d.root.position.z+=dz/distance*step;
+   d.root.rotation.y=Math.atan2(dx,dz);
+  }else if(d.moving){
+   d.moving=false;
+   d.pause=1.5+Math.random()*3;
+  }
+
+  const gait=Math.sin(d.phase*9);
+  d.legs.forEach((leg,i)=>{
+   leg.rotation.x=d.moving?gait*(i%2?1:-1)*.55:0;
+  });
+  d.tail.rotation.z=Math.sin(t*3+d.phase)*.18;
+  d.root.position.y=d.moving?Math.abs(gait)*.025:0;
+ }
+
+ for(const b of fx.birds){
+  b.phase+=dt;
+  b.timer-=dt;
+  if(b.timer<=0){
+   b.target.set(
+    -28+Math.random()*56,
+    5+Math.random()*9,
+    -28+Math.random()*56
+   );
+   b.timer=4+Math.random()*6;
+  }
+  const dx=b.target.x-b.root.position.x;
+  const dy=b.target.y-b.root.position.y;
+  const dz=b.target.z-b.root.position.z;
+  const distance=Math.hypot(dx,dy,dz);
+  if(distance>.2){
+   const step=Math.min(distance,b.speed*dt);
+   b.root.position.x+=dx/distance*step;
+   b.root.position.y+=dy/distance*step;
+   b.root.position.z+=dz/distance*step;
+   b.root.rotation.y=Math.atan2(dx,dz);
+  }
+  b.root.position.y+=Math.sin(b.phase*3)*dt*.12;
+  b.wings.forEach(w=>{
+   w.pivot.rotation.z=w.side*Math.sin(b.phase*17)*.75;
+  });
+ }
+}
+
+
+function buildAirportWorld(root){
+ const C={
+  concrete:"#aeb7bf",road:"#343b43",white:"#f2f3ef",
+  glass:"#4b9bb4",blue:"#397ca5",dark:"#27323d",
+  yellow:"#f3c84b",green:"#55966a",red:"#c64b43"
+ };
+
+ // Terminal apron and airport grounds.
+ box(root,0,-.12,0,112,.25,105,"#83a96b");
+ box(root,0,.02,-22,92,.18,34,C.concrete);
+ box(root,0,.02,28,100,.18,38,C.road);
+ box(root,0,.14,28,2,.04,34,"#f5f0d7");
+ for(let x=-45;x<=45;x+=10)box(root,x,.16,28,.18,.04,3,C.yellow);
+
+ // Main terminal building.
+ box(root,0,5,-28,66,10,22,"#e8e9e5");
+ box(root,0,10.2,-28,69,.6,24,C.blue);
+ box(root,0,5.5,-16,62,8,.5,C.glass);
+ box(root,0,1.1,-15.65,12,2.2,.25,C.dark);
+ box(root,-23,8,-28,18,5,19,"#d7dfe3");
+ box(root,23,8,-28,18,5,19,"#d7dfe3");
+ box(root,0,12,-28,30,.45,24,C.white);
+ box(root,0,14,-28,22,.35,5,C.blue);
+
+ // Check-in counters and queue barriers.
+ for(let i=0;i<6;i++){
+  const x=-23+i*9;
+  box(root,x,1.2,-24,5,2.2,2,C.dark);
+  box(root,x,2.35,-24,4,.12,1.6,C.white);
+  box(root,x,3,-24,2,.7,.12,C.glass);
+  box(root,x,1,-19, .12,1.5,.12,C.yellow);
+ }
+ // Security and immigration.
+ for(let i=0;i<3;i++){
+  const x=-20+i*10;
+  box(root,x,1.2,-9,4,2.2,2,"#657b8b");
+  box(root,x,2.5,-9,3,.25,1.5,C.white);
+ }
+ for(let i=0;i<4;i++){
+  const x=12+i*7;
+  box(root,x,1.1,-9,3,2,1.5,"#657b8b");
+ }
+
+ // Departure lounge seating.
+ for(let r=0;r<3;r++)for(let i=0;i<7;i++){
+  const x=-25+i*8,z=1+r*4;
+  box(root,x,.8,z,5,1.1,1.5,C.blue);
+  box(root,x,.35,z-.5,5,.2,.3,C.dark);
+ }
+ // Boarding gates and jet bridges.
+ for(let i=0;i<3;i++){
+  const x=-22+i*22;
+  box(root,x,3,12,12,6,5,"#dce3e5");
+  box(root,x,3,9.35,9,4,.18,C.glass);
+  box(root,x,1.1,17,5,2.2,8,"#c6cdd1");
+  box(root,x,2.3,17,5,.15,8,C.white);
+ }
+ // Arrival and baggage claim.
+ box(root,-39,2,-28,10,4,13,"#dce3e5");
+ box(root,39,2,-28,10,4,13,"#dce3e5");
+ box(root,-39,1,-27,7,.5,5,C.dark);
+ box(root,39,1,-27,7,.5,5,C.dark);
+ for(let i=0;i<4;i++)box(root,34+i*2,.7,-24,1.2,.8,1.2,C.blue);
+
+ // Control tower.
+ box(root,39,7,-44,7,14,7,"#d8dadd");
+ box(root,39,15,-44,10,3,10,C.glass);
+ box(root,39,17,-44,12,.4,12,C.dark);
+ cyl(root,39,19,-44,.18,.18,4,C.dark);
+
+ // Runway, markings, taxiway.
+ box(root,0,.03,42,108,.12,24,"#343a40");
+ box(root,.0,.12,42,.35,.04,20,C.white);
+ for(let x=-48;x<=48;x+=8){
+  box(root,x,.13,42,3,.04,.25,C.white);
+  box(root,x,.13,32,.25,.04,2,C.white);
+  box(root,x,.13,52,.25,.04,2,C.white);
+ }
+ box(root,-48,.04,18,12,.12,8,"#555e63");
+ box(root,48,.04,18,12,.12,8,"#555e63");
+
+ // Airport service bus and baggage carts.
+ const bus=group(root,-36,0,8);
+ box(bus,0,1.5,0,10,3,3,"#e9e8df");
+ box(bus,0,2.6,-.1,8,1,2.8,C.glass);
+ for(const x of [-3.3,3.3])for(const z of [-1.5,1.5])
+  cyl(bus,x,.55,z,.65,.65,.35,C.dark).rotation.x=Math.PI/2;
+ for(let i=0;i<3;i++){
+  const cart=group(root,25+i*5,0,7);
+  box(cart,0,.7,0,3,1.1,2,C.yellow);
+  cyl(cart,-1,.3,1,.35,.35,.2,C.dark);
+  cyl(cart,1,.3,1,.35,.35,.2,C.dark);
+ }
+
+ // Passenger aircraft, oriented along runway direction.
+ const plane=group(root,-34,1,42);
+ const fus=cyl(plane,0,0,0,1.5,1.5,20,"#f1f2ed");
+ fus.rotation.x=Math.PI/2;
+ const nose=sphere(plane,0,0,10,1.45,C.white);
+ nose.scale.set(1,1,.8);
+ const tail=box(plane,0,2,-8,1,4,3,C.blue);
+ const wing=box(plane,0,0,0,30,.35,4,C.white);
+ const rearWing=box(plane,0,1,-7,11,.25,2,C.white);
+ for(const x of [-4.5,4.5]){
+  const engine=cyl(plane,x,-1,1,1,1,5,C.dark);
+  engine.rotation.x=Math.PI/2;
+  sphere(plane,x,-1,3,.8,"#687782");
+ }
+ for(let i=0;i<8;i++){
+  const x=-1.05+i*.3;
+  for(const z of [-5,-3,-1,1,3,5])
+   box(plane,x,.85,z,.12,.12,.55,C.glass);
+ }
+ // Landing gear.
+ for(const x of [-2,2]){
+  box(plane,x,-1.5,3,.18,1.5,.18,C.dark);
+  cyl(plane,x,-2.2,3,.55,.55,.35,C.dark).rotation.x=Math.PI/2;
+ }
+ box(plane,0,-1.2,-7,.2,1.5,.2,C.dark);
+ cyl(plane,0,-2,-7,.4,.4,.3,C.dark).rotation.x=Math.PI/2;
+
+ // Small airport staff figures.
+ function person(x,z,shirt){
+  const p=group(root,x,0,z);
+  cyl(p,0,1,0,.38,.42,1.3,shirt);
+  sphere(p,0,1.95,0,.38,"#d9a77f");
+  sphere(p,0,2.36,0,.4,"#30343a");
+  return p;
+ }
+ for(const [x,z,c] of [
+  [-20,-15,"#315b9a"],[-12,-15,"#d4a23b"],[4,-15,"#315b9a"],
+  [19,-15,"#bd5149"],[-25,5,"#4d8b6b"],[22,5,"#4d8b6b"],
+  [-35,16,"#315b9a"],[35,16,"#bd5149"],[0,18,"#d4a23b"]
+ ])person(x,z,c);
+
+ root.userData.airportFX={plane,phase:0};
+ root.userData.sceneLocations={
+  terminal_entrance:{x:0,z:-40},
+  check_in:{x:0,z:-24},
+  security:{x:0,z:-9},
+  immigration:{x:25,z:-9},
+  departure_lounge:{x:0,z:5},
+  boarding_gate:{x:0,z:14},
+  arrival_hall:{x:39,z:-28},
+  baggage_claim:{x:-39,z:-27},
+  runway:{x:0,z:42},
+  airplane:{x:-34,z:42},
+  control_tower:{x:39,z:-44},
+  airport_bus:{x:-36,z:8},
+  taxiway:{x:-48,z:18}
+ };
+}
+
+function updateAirportFlight(root,dt,now){
+ const fx=root?.userData?.airportFX;
+ if(!fx)return;
+ fx.phase=(fx.phase+dt/42)%1;
+ const t=fx.phase;
+ const p=fx.plane;
+ if(t<.25){
+  const u=t/.25;
+  p.position.set(-34+u*26,1,42);
+  p.rotation.y=0;
+ }else if(t<.43){
+  const u=(t-.25)/.18;
+  p.position.set(-8+u*20,1+u*15,42-u*10);
+  p.rotation.y=-.15;
+  p.rotation.z=-.12;
+ }else if(t<.72){
+  const u=(t-.43)/.29;
+  p.position.set(12+Math.sin(u*Math.PI)*8,16+Math.sin(u*Math.PI)*3,32-u*62);
+  p.rotation.y=.2;
+  p.rotation.z=Math.sin(u*Math.PI*2)*.04;
+ }else if(t<.9){
+  const u=(t-.72)/.18;
+  p.position.set(12-u*30,16-u*15,-30+u*72);
+  p.rotation.y=0;
+  p.rotation.z=.1;
+ }else{
+  const u=(t-.9)/.1;
+  p.position.set(-18-u*16,1,42);
+  p.rotation.y=0;
+  p.rotation.z=0;
+ }
+}
+
+
+function buildFarmWorld(root){
+ const ground=group(root,0,0,0);
+
+ // Main farm access road and branching dirt paths.
+ box(ground,0,.03,0,105,.10,9,"#a98a61");
+ box(ground,-24,.04,0,9,.11,82,"#a98a61");
+ box(ground,26,.04,12,8,.11,60,"#a98a61");
+
+ // Farmhouse and front courtyard.
+ const house=group(root,-27,0,-24);
+ box(house,0,2.8,0,17,5.6,12,"#e7c99a");
+ box(house,0,5.8,0,18,.45,13,"#a84f38");
+ box(house,0,8.0,-1,7,4.0,7,"#c47a49");
+ box(house,0,1.8,6.1,3.2,3.6,.25,"#75452f");
+ for(const x of [-5,5]){
+  box(house,x,3.4,6.2,2.1,2.0,.22,"#79b8c7");
+  box(house,x,3.4,6.36,.12,2.1,.08,"#f0dfbd");
+  box(house,x,3.4,6.36,2.1,.12,.08,"#f0dfbd");
+ }
+ box(house,0,6.2,6.5,8,.65,.35,"#f2dfad");
+ for(const x of [-7,7]){
+  box(house,x,1.3,7,.35,2.6,.35,"#805338");
+ }
+
+ // Large red barn with loft, sliding doors and roof.
+ const barn=group(root,23,0,-24);
+ box(barn,0,3.5,0,22,7,15,"#a94d3d");
+ box(barn,0,7.2,0,23,.4,16,"#704638");
+ const roof=mesh(barn,new THREE.ConeGeometry(15,7,4),"#704034",0,9,0);
+ roof.rotation.y=Math.PI/4;
+ box(barn,0,2.5,7.65,7,5,.25,"#633d30");
+ box(barn,-1.8,2.5,7.82,.12,4.8,.12,"#c08a5c");
+ box(barn,1.8,2.5,7.82,.12,4.8,.12,"#c08a5c");
+ box(barn,0,5.2,7.9,7,.15,.12,"#c08a5c");
+ for(const x of [-8,8]){
+  box(barn,x,3.5,7.7,.35,7,.35,"#714334");
+ }
+
+ // Grain silos and water tank.
+ for(const [x,z] of [[39,-29],[46,-29]]){
+  const silo=group(root,x,0,z);
+  cyl(silo,0,4,0,3.1,3.1,8,"#b8b9aa");
+  cyl(silo,0,8.3,0,3.3,3.3,.35,"#777f83");
+  const cap=mesh(silo,new THREE.ConeGeometry(3.3,2,12),"#777f83",0,9.3,0);
+ }
+
+ // Four crop fields with planted rows.
+ const fields=[
+  [-38,28,"#6d9a43"],[-12,31,"#8cae4e"],
+  [16,31,"#6c9b45"],[42,28,"#9cae55"]
+ ];
+ for(const [fx,fz,color] of fields){
+  box(root,fx,.04,fz,21,.12,20,"#77583b");
+  for(let r=0;r<7;r++){
+   for(let c=0;c<9;c++){
+    const x=fx-9+c*2.2,z=fz-8+r*2.4;
+    box(root,x,.24,z,.13,.42,.13,"#477c37");
+    const leaf=sphere(root,x,.53,z,.35,color);
+    leaf.scale.set(.65,1,.65);
+   }
+  }
+  for(let r=0;r<8;r++){
+   box(root,fx-10+r*2.8,.12,fz+10,.10,.18,.10,"#c8a16b");
+  }
+ }
+
+ // Vegetable garden and greenhouse.
+ const garden=group(root,-39,0,-4);
+ box(garden,0,.12,0,17,.2,15,"#76543a");
+ for(let r=0;r<4;r++){
+  for(let c=0;c<5;c++){
+   const x=-6+c*3,z=-5+r*3;
+   box(garden,x,.25,z,2,.18,1.7,"#684a32");
+   for(let k=0;k<3;k++){
+    const plant=sphere(garden,x-.5+k*.5,.8,z,.42,
+     ["#4f913c","#6ba64b","#4b8438"][k]);
+    plant.scale.set(.7,1,.7);
+   }
+  }
+ }
+ const greenhouse=group(root,-12,0,-29);
+ box(greenhouse,0,.15,0,15,.25,10,"#668a50");
+ for(const x of [-7,0,7]){
+  const arch=mesh(greenhouse,new THREE.TorusGeometry(4.8,.12,6,20,Math.PI),"#b6d4ce",x,3,0);
+  arch.rotation.z=Math.PI;
+ }
+ box(greenhouse,0,2.8,-4.8,15,5.5,.12,"#9bc9c1");
+
+ // Irrigation canal, small pond, water pump.
+ box(root,0,.08,48,100,.18,5,"#4a9fbd");
+ box(root,0,.18,45,100,.16,.35,"#b49a70");
+ box(root,0,.18,51,100,.16,.35,"#b49a70");
+ const pond=group(root,37,0,52);
+ const water=cyl(pond,0,.12,0,8,8,.22,"#419fbd");
+ water.scale.z=.72;
+ const pump=group(root,-28,0,49);
+ box(pump,0,1.4,0,.3,2.8,.3,"#6d7778");
+ box(pump,.8,2.3,0,1.7,.16,.16,"#737d7e");
+ box(pump,.8,.25,0,.16,.5,.16,"#596568");
+ cyl(pump,0,.15,0,.6,.6,.2,"#777e7d");
+
+ // Dairy shed with feeding troughs.
+ const shed=group(root,5,0,-3);
+ box(shed,0,2.3,0,18,.25,11,"#8d6747");
+ box(shed,0,4.9,0,19,.25,12,"#9a5a3c");
+ for(const x of [-8,8]){
+  for(const z of [-4,4]){
+   box(shed,x,2.3,z,.25,4.6,.25,"#765039");
+  }
+ }
+ box(shed,0,.6,4,13,.65,1.2,"#9b7956");
+
+ // Tractor: body, bonnet, cabin and four wheels.
+ const tractor=group(root,12,0,13);
+ box(tractor,0,1.8,0,5.8,1.5,3.2,"#d69a27");
+ box(tractor,1.7,2.6,0,2.3,1.2,2.7,"#e5ad32");
+ box(tractor,-1.1,3.2,0,2.2,2.8,2.5,"#4b7958");
+ box(tractor,-1.1,3.2,1.3,1.6,1.8,.12,"#9cc8d1");
+ box(tractor,-1.1,3.2,-1.3,1.6,1.8,.12,"#9cc8d1");
+ for(const x of [-1.9,2]){
+  for(const z of [-1.8,1.8]){
+   const wheel=sphere(tractor,x,1.0,z,x===-1.9?.95:.65,"#303438");
+   wheel.scale.set(1,.95,.38);
+   const hub=sphere(tractor,x,1,z*1.12,.32,"#a7a9a4");
+   hub.scale.set(1,1,.35);
+  }
+ }
+ box(tractor,3.5,1.4,0,1.4,.25,1.8,"#777b72");
+
+ // Hay bales and storage stacks.
+ for(const [x,z] of [[-5,13],[-9,13],[-5,17],[32,5],[35,8]]){
+  const hay=mesh(root,new THREE.CylinderGeometry(1.1,1.1,1.8,12),"#d2a64e",x,1,z);
+  hay.rotation.z=Math.PI/2;
+ }
+
+ // Chicken coop and fenced animal paddock.
+ const coop=group(root,38,0,7);
+ box(coop,0,1.5,0,8,3,7,"#c78a52");
+ box(coop,0,3.1,0,9,.3,8,"#a94f3b");
+ box(coop,0,1.4,3.6,3,2.3,.15,"#65432f");
+ const pen=group(root,38,0,15);
+ for(let i=0;i<9;i++){
+  box(pen,-8+i*2,.65,-5,.12,1.3,.12,"#8c6947");
+  box(pen,-8+i*2,.65,5,.12,1.3,.12,"#8c6947");
+ }
+ box(pen,0,1.05,-5,17,.12,.12,"#b18b5b");
+ box(pen,0,1.05,5,17,.12,.12,"#b18b5b");
+
+ // Simple cartoon cows in the dairy yard.
+ for(const [x,z] of [[1,5],[6,5],[-4,5]]){
+  const cow=group(root,x,0,z);
+  const body=sphere(cow,0,1.5,0,1.15,"#eee8dc");
+  body.scale.set(1.35,.8,.75);
+  sphere(cow,0,2.15,.55,.62,"#eee8dc");
+  sphere(cow,.25,2.1,1.05,.12,"#332e2b");
+  sphere(cow,-.25,2.1,1.05,.12,"#332e2b");
+  for(const lx of [-.7,.7]){
+   for(const lz of [-.4,.4]){
+    box(cow,lx,.55,lz,.18,1,.18,"#eee8dc");
+   }
+  }
+  sphere(cow,-.5,1.65,.48,.32,"#383433");
+  sphere(cow,.55,1.35,-.4,.28,"#383433");
+ }
+
+ // Sheep and goats near the paddock.
+ for(const [x,z] of [[32,18],[35,20],[41,18]]){
+  const animal=group(root,x,0,z);
+  for(let i=0;i<5;i++){
+   sphere(animal,Math.cos(i*1.25)*.45,1.35,Math.sin(i*1.25)*.35,.48,"#eee8d8");
+  }
+  sphere(animal,0,1.45,.65,.38,"#b7a18a");
+  for(const lx of [-.35,.35])box(animal,lx,.5,.1,.13,.9,.13,"#685447");
+ }
+
+ // Trees, shrubs and perimeter fence.
+ for(const [x,z,s] of [
+  [-52,-38,1.5],[-51,0,1.4],[-52,45,1.5],
+  [53,-38,1.4],[54,0,1.6],[53,45,1.5],
+  [-30,55,1.2],[0,58,1.3],[30,58,1.3]
+ ])tree(root,x,z,s);
+
+ for(let i=0;i<27;i++){
+  const x=-52+i*4;
+  for(const z of [-55,62]){
+   box(root,x,.8,z,.14,1.6,.14,"#80583b");
+  }
+ }
+ box(root,0,1.25,-55,105,.15,.15,"#b18b5b");
+ box(root,0,1.25,62,105,.15,.15,"#b18b5b");
+
+ root.userData.sceneLocations={
+  farmhouse:{name:"Farmhouse",x:-27,z:-24},
+  barn:{name:"Red barn",x:23,z:-24},
+  grain_silos:{name:"Grain silos",x:42,z:-29},
+  crop_fields:{name:"Crop fields",x:16,z:31},
+  vegetable_garden:{name:"Vegetable garden",x:-39,z:-4},
+  greenhouse:{name:"Greenhouse",x:-12,z:-29},
+  dairy_shed:{name:"Dairy shed",x:5,z:-3},
+  tractor:{name:"Tractor yard",x:12,z:13},
+  irrigation_canal:{name:"Irrigation canal",x:0,z:48},
+  pond:{name:"Farm pond",x:37,z:52},
+  water_pump:{name:"Water pump",x:-28,z:49},
+  hay_storage:{name:"Hay storage",x:32,z:7},
+  chicken_coop:{name:"Chicken coop",x:38,z:7},
+  animal_paddock:{name:"Animal paddock",x:38,z:15}
+ };
+}
+
+
+function buildRestaurantHotelWorld(root){
+ const floor=(x,z,w,d,c="#d8c6a4")=>box(root,x,.02,z,w,.18,d,c);
+ const wall=(x,y,z,w,h,d,c)=>box(root,x,y,z,w,h,d,c);
+ const table=(x,z)=>{
+  wall(x,1.15,z,3,.18,2.2,"#875331");
+  for(const dx of [-1.25,1.25])for(const dz of [-.75,.75])
+   wall(x+dx,.55,z+dz,.16,1,.16,"#60412e");
+  for(const dx of [-2.4,2.4]){
+   wall(x+dx,.55,z, .8,1,.8,"#b66b43");
+  }
+ };
+ const tree=(x,z)=>{
+  wall(x,2.8,z,.7,5,.7,"#79502f");
+  const crown=wall(x,6,z,3.8,3.4,3.8,"#39834c");
+ };
+ const lamp=(x,z)=>{
+  wall(x,2.2,z,.16,4.4,.16,"#42464b");
+  wall(x,4.5,z,.8,.25,.8,"#ffe4a0");
+ };
+
+ // Resort grounds and access road.
+ floor(0,0,112,112,"#78a85e");
+ floor(0,49,112,7,"#777777");
+ floor(-47,0,5,85,"#777777");
+ floor(47,0,5,85,"#777777");
+
+ // Restaurant building - west side.
+ floor(-27,-12,34,30,"#b9a18a");
+ wall(-27,2,-27,34,5,1,"#e9d5b5");
+ wall(-27,2,3,34,5,1,"#e9d5b5");
+ wall(-44,2,-12,1,5,30,"#e9d5b5");
+ wall(-10,2,-12,1,5,30,"#e9d5b5");
+ wall(-27,5,-12,36,.5,32,"#984f36");
+ wall(-27,3,-27,9,3,.35,"#4d7183");
+ wall(-27,3,3,9,3,.35,"#4d7183");
+
+ // Dining hall and tables.
+ for(const [x,z] of [[-37,-20],[-27,-20],[-17,-20],[-37,-8],[-27,-8],[-17,-8]])
+  table(x,z);
+
+ // Kitchen, preparation counter and storage.
+ floor(-27,12,32,12,"#aaa9a2");
+ wall(-27,1.2,8,25,1.5,1.2,"#ddddda");
+ wall(-38,1.2,14,2,1.5,8,"#555b61");
+ wall(-25,1.2,14,2,1.5,8,"#555b61");
+ wall(-15,1.2,14,2,1.5,8,"#555b61");
+ wall(-27,2.5,17,24,2,.6,"#c8c8c8");
+
+ // Hotel main building - east side.
+ floor(27,-12,34,32,"#d0c2ae");
+ wall(27,7,-29,34,14,1,"#e8d9c1");
+ wall(27,7,5,34,14,1,"#e8d9c1");
+ wall(10,7,-12,1,14,34,"#e8d9c1");
+ wall(44,7,-12,1,14,34,"#e8d9c1");
+ wall(27,14,-12,36,.7,36,"#a95e43");
+ wall(27,1,-12,12,2,.5,"#6b8791");
+
+ // Hotel room doors and windows.
+ for(const x of [15,23,31,39]){
+  for(const z of [-24,-12,0]){
+   wall(x,3,z,.3,4,.25,"#76513d");
+   wall(x+2,4,z,.15,2,.15,"#72a8ba");
+  }
+ }
+ // Reception desk and lobby furniture.
+ floor(27,8,30,12,"#b7a38c");
+ wall(27,1.2,7,15,1.4,2,"#80543c");
+ wall(27,3,8,2,2,.4,"#e2bd76");
+ wall(18,1,12,5,1,2,"#806b5b");
+ wall(36,1,12,5,1,2,"#806b5b");
+
+ // Pool, deck and sun loungers.
+ floor(0,-35,34,22,"#d4c4a4");
+ floor(0,-35,22,12,"#39a8c8");
+ wall(0,.3,-46,24,.4,.5,"#e9e4d7");
+ wall(0,.3,-24,24,.4,.5,"#e9e4d7");
+ for(const x of [-13,13])for(const z of [-42,-28])
+  wall(x,.8,z,2,.5,4,"#f0eee4");
+
+ // Garden, fountain and outdoor dining.
+ floor(0,27,40,20,"#78aa61");
+ wall(0,1,27,5,2,5,"#b9c4c8");
+ wall(0,2,27,2,.5,2,"#60b9d2");
+ for(const [x,z] of [[-14,26],[14,26],[-14,35],[14,35]])
+  tree(x,z);
+ for(const [x,z] of [[-5,25],[5,25],[-5,35],[5,35]])table(x,z);
+
+ // Parking area and vehicles.
+ floor(0,48,35,12,"#55585b");
+ for(const x of [-13,-5,5,13]){
+  wall(x,.8,48,5,1.5,2.5,"#d4d7db");
+  wall(x,.5,46.4,1.2,.5,.3,"#333333");
+  wall(x,.5,49.6,1.2,.5,.3,"#333333");
+ }
+ // Boundary lamps and landscaping.
+ for(const x of [-50,-35,-15,15,35,50]){
+  lamp(x,39);
+  tree(x,-49);
+ }
+
+ root.userData.sceneLocations={
+  restaurant_entrance:{name:"Restaurant entrance",x:-27,z:-27},
+  dining_hall:{name:"Restaurant dining hall",x:-27,z:-12},
+  kitchen:{name:"Restaurant kitchen",x:-27,z:12},
+  food_counter:{name:"Food counter",x:-27,z:8},
+  outdoor_dining:{name:"Outdoor dining garden",x:0,z:27},
+  hotel_entrance:{name:"Hotel entrance",x:27,z:-29},
+  reception:{name:"Hotel reception",x:27,z:7},
+  hotel_lobby:{name:"Hotel lobby",x:27,z:12},
+  guest_rooms:{name:"Hotel guest rooms",x:27,z:-12},
+  hotel_balcony:{name:"Hotel balcony",x:39,z:-12},
+  swimming_pool:{name:"Swimming pool",x:0,z:-35},
+  pool_deck:{name:"Pool deck",x:13,z:-35},
+  garden:{name:"Resort garden",x:0,z:27},
+  fountain:{name:"Garden fountain",x:0,z:27},
+  parking:{name:"Resort parking",x:0,z:48}
+ };
+}
+
+
+function buildAmusementParkWorld(root){
+ const floor=(x,z,w,d,c)=>box(root,x,.02,z,w,.18,d,c);
+ const wall=(x,y,z,w,h,d,c)=>box(root,x,y,z,w,h,d,c);
+
+ // Main park grounds and walking paths.
+ floor(0,0,112,112,"#72a95c");
+ floor(0,0,8,104,"#c8b99b");
+ floor(-35,0,7,90,"#c8b99b");
+ floor(35,0,7,90,"#c8b99b");
+ floor(0,-42,72,6,"#c8b99b");
+ floor(0,42,72,6,"#c8b99b");
+
+ // Entrance and ticket counters.
+ floor(0,48,40,12,"#bba98d");
+ wall(-9,3,43,14,6,1,"#e5c59a");
+ wall(9,3,43,14,6,1,"#e5c59a");
+ wall(0,6,42,10,1,1,"#d94c42");
+ for(const x of [-13,-7,7,13]){
+  wall(x,1,49,.4,2,.4,"#44484b");
+ }
+
+ // Ferris wheel with rotating gondolas.
+ const wheel=group(root,-23,12,-20);
+ const ring=new THREE.Mesh(
+  new THREE.TorusGeometry(10,.38,8,48),
+  new THREE.MeshToonMaterial({color:"#e9b94c"})
+ );
+ wheel.add(ring);
+ for(let i=0;i<8;i++){
+  const angle=i*Math.PI/4;
+  const spoke=wall(
+   0,0,0,.22,19,.22,"#e8e1d0"
+  );
+  spoke.position.set(0,0,0);
+  spoke.rotation.z=angle;
+  wheel.add(spoke);
+  const cabin=wall(
+   10*Math.cos(angle),10*Math.sin(angle),0,
+   1.5,1.4,1.5,
+   ["#e85d54","#4d91d2","#f0c34f","#65a86a"][i%4]
+  );
+  wheel.add(cabin);
+ }
+ wall(-23,5,-20,2,10,2,"#777777");
+ wall(-23,5,-20,14,.7,2,"#777777");
+
+ // Roller coaster track, supports and moving cart.
+ const trackPoints=[
+  [-48,-4],[-43,-13],[-34,-7],[-28,5],[-20,10],
+  [-12,1],[-5,-12],[5,-7],[13,7],[23,9],[31,-4],[40,-12]
+ ];
+ for(let i=0;i<trackPoints.length-1;i++){
+  const [x1,z1]=trackPoints[i], [x2,z2]=trackPoints[i+1];
+  const dx=x2-x1,dz=z2-z1;
+  const len=Math.hypot(dx,dz);
+  const rail=wall((x1+x2)/2,8,(z1+z2)/2,.45,.45,len,"#bd4540");
+  rail.rotation.y=Math.atan2(dx,dz);
+  const support=wall(x1,3,z1,.45,6,.45,"#62666b");
+ }
+ const coasterCar=group(root,-48,8,-4);
+ wall(0,0,0,3,1.2,2,"#e84c3d");
+ wall(-.8,.9,0,.7,.6,1.4,"#f4d15b");
+ wall(.8,.9,0,.7,.6,1.4,"#f4d15b");
+
+ // Merry-go-round.
+ wall(22,.8,18,13,1.2,13,"#df9b4b");
+ wall(22,4,18,.6,6,.6,"#e6c85b");
+ wall(22,7,18,13,.7,13,"#e94f62");
+ for(let i=0;i<6;i++){
+  const angle=i*Math.PI/3;
+  const x=22+4*Math.cos(angle),z=18+4*Math.sin(angle);
+  wall(x,2,z,.5,4,.5,"#e9e1d1");
+  wall(x,3,z,1.3,1,1.3,["#e95a4c","#4b92d0","#e7bd48"][i%3]);
+ }
+
+ // Water ride and splash pool.
+ floor(0,-25,34,18,"#36a9c8");
+ floor(0,-35,42,3,"#d2c2a0");
+ wall(-17,2,-25,1,4,18,"#e7e0d0");
+ wall(17,2,-25,1,4,18,"#e7e0d0");
+ const slide=wall(0,5,-25,5,1,25,"#e9a64a");
+ slide.rotation.x=-.18;
+ wall(0,2,-13,5,1,3,"#f1d6a0");
+
+ // Arcade and gaming hall.
+ floor(34,5,24,22,"#b8a58e");
+ wall(34,4,-6,24,8,1,"#e7d0ac");
+ wall(22,4,5,1,8,22,"#e7d0ac");
+ wall(46,4,5,1,8,22,"#e7d0ac");
+ for(const x of [26,32,38,42]){
+  wall(x,1,2,2,2,1.4,"#5b6e9c");
+  wall(x,2.2,2,1.7,1,.2,"#8bd4e3");
+ }
+
+ // Food stalls and picnic seating.
+ for(const [x,z,c] of [[-35,22,"#e85b49"],[-25,22,"#e6b94d"],[35,25,"#4b92c7"]]){
+  wall(x,2,z,7,4,5,"#e5d0ae");
+  wall(x,4.3,z,8,.7,6,c);
+  wall(x,2,z-2.7,6,1,.3,"#80573b");
+ }
+ for(const [x,z] of [[-38,31],[-27,31],[30,34],[40,34]]){
+  wall(x,1,z,3,.3,2,"#875b3b");
+  wall(x,.5,z-1, .2,1,.2,"#66503d");
+ }
+
+ // Garden, decorative trees and lights.
+ for(const [x,z] of [[-48,35],[-43,39],[-10,37],[12,37],[48,30],[48,-35]]){
+  wall(x,3,z,.8,6,.8,"#79512f");
+  wall(x,7,z,4,4,4,"#39834c");
+ }
+ for(const [x,z] of [[-48,5],[-35,-40],[0,35],[35,-40],[48,5]]){
+  wall(x,2,z,.2,4,.2,"#41464b");
+  wall(x,4,z,.8,.3,.8,"#ffe2a0");
+ }
+
+ root.userData.amusementFX={
+  wheel:wheel,
+  car:coasterCar,
+  carTime:0
+ };
+ root.userData.sceneLocations={
+  entrance:{name:"Park entrance",x:0,z:48},
+  ticket_counter:{name:"Ticket counter",x:0,z:43},
+  ferris_wheel:{name:"Ferris wheel",x:-23,z:-20},
+  roller_coaster:{name:"Roller coaster",x:-20,z:0},
+  coaster_track:{name:"Coaster track",x:0,z:-5},
+  merry_go_round:{name:"Merry-go-round",x:22,z:18},
+  water_ride:{name:"Water ride",x:0,z:-25},
+  splash_pool:{name:"Splash pool",x:0,z:-25},
+  arcade:{name:"Gaming arcade",x:34,z:5},
+  food_stalls:{name:"Food stalls",x:-25,z:22},
+  picnic_area:{name:"Picnic seating",x:30,z:34},
+  garden:{name:"Park garden",x:0,z:37}
+ };
+}
+
+function updateAmusementPark(root,dt,now){
+ const fx=root?.userData?.amusementFX;
+ if(!fx)return;
+ fx.wheel.rotation.z+=dt*.22;
+ fx.carTime=(fx.carTime+dt*.22)%(Math.PI*2);
+ const t=fx.carTime;
+ fx.car.position.set(-20+27*Math.cos(t),8+3*Math.sin(t*2),-3+12*Math.sin(t));
+ fx.car.rotation.y=-t;
+}
+
+
+function buildWeddingWorld(root){
+  const mat=(color,rough=.72,metal=0,emissive=null,intensity=0)=>new THREE.MeshStandardMaterial({
+    color,roughness:rough,metalness:metal,
+    ...(emissive?{emissive:new THREE.Color(emissive),emissiveIntensity:intensity}:{})
+  });
+  const gold=mat("#d6a33c",.3,.65,"#9b5b12",.22);
+  const cream=mat("#fff0d2");
+  const red=mat("#8f183c");
+  const pink=mat("#f38ab8");
+  const green=mat("#267449");
+  const marble=mat("#eee5d5",.3,.15);
+  const dark=mat("#30243b");
+  const glow=mat("#fff2a8",.25,0,"#ffbd42",2.2);
+  const ledPink=mat("#ff55b9",.2,0,"#ff168d",2.4);
+  const ledBlue=mat("#62c9ff",.2,0,"#167dff",2.2);
+
+  const box=(x,y,z,w,h,d,material,parent=root)=>{
+    const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+    o.position.set(x,y,z); parent.add(o); return o;
+  };
+  const sphere=(x,y,z,r,material,parent=root)=>{
+    const o=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),material);
+    o.position.set(x,y,z); parent.add(o); return o;
+  };
+  const cylinder=(x,y,z,r1,r2,height,material,parent=root)=>{
+    const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,height,12),material);
+    o.position.set(x,y,z); parent.add(o); return o;
+  };
+  const light=(x,y,z,color,intensity)=>{
+    const l=new THREE.PointLight(color,intensity,0,1.5);
+    l.position.set(x,y,z); root.add(l);
+    return l;
+  };
+  const locations={};
+  const loc=(name,x,y,z)=>locations[name]={x,y,z};
+
+  // Grand palace grounds and illuminated approach.
+  box(0,-1,0,112,1.5,100,mat("#b8a58a"));
+  box(0,-.1,0,74,.3,66,marble);
+  box(0,.08,35,18,.2,32,mat("#c8b9a4"));
+  for(let i=0;i<7;i++){
+    const x=-30+i*10;
+    box(x,.15,34,1.1,.3,1.1,gold);
+    cylinder(x,.9,34,.16,.16,1.5,cream);
+    sphere(x,1.8,34,.32,glow);
+  }
+
+  // Grand entrance gate.
+  box(0,5,43,30,1.2,2,gold);
+  for(const x of [-14,-10,10,14]){
+    box(x,4,43,1.2,8,1.5,cream);
+    cylinder(x,8.6,43,.8,.45,1.2,gold);
+    sphere(x,9.3,43,.55,glow);
+  }
+  box(0,8,43,9,1,1.4,red);
+  for(let i=0;i<11;i++)sphere(-5+i,8.8,43,.23,pink);
+  loc("grand_entrance",0,3,43);
+
+  // Main palace building.
+  box(0,5,-30,58,11,2,cream);
+  box(0,11,-30,62,1,4,gold);
+  for(let x=-25;x<=25;x+=10){
+    box(x,5,-28,1.1,10,1.5,gold);
+    box(x,9,-27,4,3,.4,red);
+    box(x,9,-26.7,2.8,2,.3,cream);
+    box(x,2,-27,4,4,.5,marble);
+  }
+  box(0,1,-27,14,3,.8,red);
+  loc("palace_hall",0,2,-28);
+
+  // Wedding stage, stairs and decorative backdrop.
+  box(0,.8,-7,30,1.6,14,red);
+  box(0,1.7,-7,27,.25,12,gold);
+  box(0,4,-13,25,5,.8,red);
+  box(0,6.5,-12.4,22,.35,.5,gold);
+  for(let x=-10;x<=10;x+=2){
+    sphere(x,6.1,-12,.28,pink);
+    sphere(x,5.4,-12,.19,glow);
+  }
+  for(let x=-11;x<=11;x+=5.5){
+    box(x,4,-7,.45,6,.45,gold);
+    cylinder(x,7,-7,.55,.55,.35,gold);
+    sphere(x,7.6,-7,.7,glow);
+  }
+  // Decorative floral arches.
+  for(let i=0;i<22;i++){
+    const t=i/21*Math.PI;
+    sphere(Math.cos(t)*11,4+Math.sin(t)*4,-11,.38,i%2?pink:cream);
+  }
+  box(0,2,-1,8,.6,3,cream);
+  loc("wedding_stage",0,2,-7);
+  loc("varmala_area",0,3,-2);
+
+  // Mandap with four pillars and glowing canopy.
+  box(0,7,-7,13,.6,10,gold);
+  for(const x of [-5.5,5.5])for(const z of [-11,-3]){
+    cylinder(x,3.8,z,.38,.48,7,cream);
+    for(let j=0;j<5;j++)sphere(x,2+j*1.25,z,.46,j%2?pink:gold);
+  }
+  box(0,7.2,-7,12,.35,9,red);
+  box(0,7.5,-7,10,.25,7,glow);
+  loc("mandap",0,3,-7);
+
+  // Guest seating in organized rows.
+  const seat=mat("#b52b57");
+  for(let row=0;row<5;row++){
+    for(let col=0;col<10;col++){
+      const x=-23+col*5;
+      const z=5+row*5;
+      box(x,.8,z,2.4,.6,1.8,seat);
+      box(x,1.6,z+.65,2.4,1.4,.35,gold);
+    }
+  }
+  loc("guest_seating",0,1,15);
+
+  // Dining hall with tables and chairs.
+  box(38,4,-12,24,8,30,cream);
+  box(38,8,-12,25,.6,31,gold);
+  for(let row=0;row<4;row++)for(let col=0;col<3;col++){
+    const x=29+col*9,z=-22+row*7;
+    box(x,1.3,z,5,.35,2.8,marble);
+    for(const side of [-1,1]){
+      box(x,1,z+side*2.3,1.3,1.5,.5,red);
+    }
+  }
+  loc("dining_hall",38,2,-12);
+
+  // Kitchen and food counters.
+  box(-38,3,-12,20,6,28,mat("#d9d2c4"));
+  for(let i=0;i<4;i++){
+    box(-45+i*4,1.4,-7,3,.8,3,gold);
+    cylinder(-45+i*4,2.2,-7,.55,.55,.5,cream);
+  }
+  box(-38,3,-26,18,1,2,red);
+  loc("wedding_kitchen",-38,2,-12);
+  loc("food_counters",-39,2,-7);
+
+  // Flower gardens, fountain and decorative water.
+  const water=mat("#54c8e9",.18,.3,"#087fa0",.35);
+  cylinder(-28,.3,18,5.5,5.5,.5,gold);
+  cylinder(-28,.6,18,4.8,4.8,.2,water);
+  cylinder(-28,1.2,18,1.1,.65,1.2,cream);
+  sphere(-28,2,18,.55,water);
+  loc("fountain",-28,1,18);
+
+  for(let i=0;i<30;i++){
+    const x=-48+(i%10)*10;
+    const z=24+Math.floor(i/10)*7;
+    cylinder(x,.7,z,.35,.55,1.4,green);
+    sphere(x,1.8,z,1.2,green);
+    for(let j=0;j<3;j++)sphere(x+(j-1)*.5,2.1,z,.25,j%2?pink:cream);
+  }
+  loc("flower_garden",-38,1,30);
+
+  // LED arches and string lights: emissive materials create a rich night scene.
+  for(let row=0;row<3;row++){
+    const z=29+row*4;
+    for(let i=0;i<25;i++){
+      const x=-30+i*2.5;
+      sphere(x,10+Math.sin(i*.4)*.5,z,.22,i%3===0?ledBlue:(i%2?ledPink:glow));
+    }
+  }
+  for(let i=0;i<18;i++){
+    const x=-25+i*3;
+    const bulb=sphere(x,9,-5+Math.sin(i*.35)*2,.24,i%2?ledPink:glow);
+  }
+
+  // Palm trees, pathways and parking.
+  for(const x of [-49,49])for(const z of [-35,-10,15,38]){
+    cylinder(x,3,z,.5,.8,6,mat("#80532f"));
+    for(let j=0;j<5;j++){
+      const leaf=sphere(x+Math.cos(j*1.25)*2,6,z+Math.sin(j*1.25)*2,1.5,green);
+      leaf.scale.set(1.5,.25,.55);
+    }
+  }
+  box(0,.05,48,65,.2,5,dark);
+  for(let i=0;i<8;i++)box(-28+i*8,.2,48,3,.15,4,cream);
+  loc("parking_area",0,1,48);
+
+  // Warm palace lighting + colorful stage lights.
+  const lights=[];
+  lights.push(light(0,10,-7,0xffc45d,4.5));
+  lights.push(light(-12,8,-8,0xff4fa5,3.2));
+  lights.push(light(12,8,-8,0x55aaff,3.2));
+  lights.push(light(0,12,10,0xffd18a,3));
+  lights.push(light(38,9,-12,0xffd18a,3.5));
+  lights.push(light(-38,8,-12,0xff9cbe,2.8));
+  lights.push(light(0,10,42,0xffc45d,3.5));
+  lights.push(light(-28,7,18,0x62d9ff,2.5));
+
+  // Store effects for gentle animated lighting.
+  root.userData.weddingFX={lights,locations};
+  root.userData.sceneLocations=locations;
+}
+
+function updateWeddingLights(root,dt,now){
+  const fx=root?.userData?.weddingFX;
+  if(!fx)return;
+  const t=now*.001;
+  fx.lights.forEach((l,i)=>{
+    l.intensity=(i===1||i===2?2.8:3.2)+Math.sin(t*2+i*1.7)*.45;
+  });
+}
+
+
+function buildShoppingMallWorld(root){
+  const material=(color,rough=.65,metal=0,emissive=null,power=0)=>new THREE.MeshStandardMaterial({
+    color,roughness:rough,metalness:metal,
+    ...(emissive?{emissive:new THREE.Color(emissive),emissiveIntensity:power}:{})
+  });
+  const white=material("#f5f3f0");
+  const floorMat=material("#c9cbd0",.3,.2);
+  const glass=material("#78cce8",.16,.55,"#1b6688",.25);
+  const gold=material("#d8ad58",.3,.65);
+  const dark=material("#242b3b");
+  const red=material("#d82d52",.3,0,"#8d0924",.8);
+  const blue=material("#2988e8",.3,0,"#104eaa",.8);
+  const pink=material("#f17db5",.3,0,"#a51d67",.7);
+  const green=material("#39a46b");
+  const yellow=material("#ffdc78",.3,0,"#ffb51e",1.8);
+  const cyan=material("#67e5ff",.3,0,"#159ec8",1.8);
+
+  const box=(parent,x,y,z,w,h,d,mat)=>{
+    const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const sphere=(parent,x,y,z,r,mat)=>{
+    const o=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),mat);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const cylinder=(parent,x,y,z,r1,r2,height,mat)=>{
+    const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,height,12),mat);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const point=(x,y,z,color,intensity,range=0)=>{
+    const l=new THREE.PointLight(color,intensity,range,1.5);
+    l.position.set(x,y,z);root.add(l);return l;
+  };
+  const locations={};
+  const loc=(name,x,y,z)=>locations[name]={x,y,z};
+
+  // Large mall foundation and surrounding plaza.
+  box(root,0,-1,0,100,1.5,92,material("#aaaeb5"));
+  box(root,0,-.1,0,78,.3,68,floorMat);
+  box(root,0,.05,43,85,.2,15,material("#d8d3c9"));
+
+  // Three-level mall structure.
+  box(root,0,9,-5,68,18,48,white);
+  for(const y of [2,8,14,20]){
+    box(root,0,y,-5,70,.55,50,gold);
+    box(root,0,y+.32,-5,67,.18,47,material("#e5e4e3"));
+  }
+
+  // Glass facade and illuminated exterior bands.
+  for(let x=-31;x<=31;x+=4){
+    box(root,x,10,19,.25,15,.35,gold);
+    box(root,x,10,19,3.7,13,.12,glass);
+  }
+  box(root,0,18,19,70,.6,.7,cyan);
+  box(root,0,2,19,70,.5,.7,gold);
+  box(root,0,22,-5,70,.8,50,dark);
+  box(root,0,23,-5,64,.2,44,glass);
+
+  // Main entrance and lobby.
+  box(root,0,2,22,20,4,1.2,dark);
+  box(root,0,4,22,15,.5,.4,gold);
+  box(root,0,2,21.4,12,3,.2,glass);
+  box(root,0,.4,10,22,.3,14,material("#eee9df"));
+  loc("main_entrance",0,2,23);
+  loc("central_lobby",0,2,8);
+
+  // Central atrium with decorative fountain.
+  box(root,0,1.2,-2,12,.3,12,material("#e8e1d8"));
+  cylinder(root,0,1.5,-2,3.8,4.5,.5,gold);
+  cylinder(root,0,1.9,-2,3.1,3.5,.3,cyan);
+  cylinder(root,0,2.5,-2,1.1,1.5,1.1,white);
+  sphere(root,0,3.3,-2,.55,cyan);
+  loc("central_atrium",0,3,-2);
+
+  // Store fronts and display windows on all three floors.
+  const stores=[
+    {x:-25,z:-16,c:red,n:"FASHION"},
+    {x:-10,z:-16,c:blue,n:"ELECTRONICS"},
+    {x:10,z:-16,c:pink,n:"STYLE"},
+    {x:25,z:-16,c:green,n:"SPORTS"},
+    {x:-25,z:8,c:blue,n:"TOYS"},
+    {x:25,z:8,c:red,n:"SHOES"}
+  ];
+  for(let floor=0;floor<3;floor++){
+    const base=1+floor*6;
+    for(const s of stores){
+      box(root,s.x,base+1,s.z,10,2.4,1.2,s.c);
+      box(root,s.x,base+2.6,s.z,9.4,.35,.35,gold);
+      box(root,s.x,base+1.2,s.z+.7,8,1.8,.15,glass);
+      for(let k=-1;k<=1;k++){
+        box(root,s.x+k*2.3,base+1,s.z+1.2,.9,1.3,.5,k%2?white:gold);
+      }
+      for(let k=-2;k<=2;k++){
+        sphere(root,s.x+k*1.5,base+2.1,s.z-.8,.13,yellow);
+      }
+    }
+  }
+  loc("clothing_stores",-25,3,-16);
+  loc("electronics_store",-10,3,-16);
+  loc("sports_store",25,3,-16);
+  loc("toy_store",-25,3,8);
+  loc("shoe_store",25,3,8);
+
+  // Escalators: angled moving walkway structures and handrails.
+  const escalators=[];
+  for(const x of [-13,13]){
+    const e=new THREE.Group();
+    e.position.set(x,2,4);
+    root.add(e);
+    const ramp=box(e,0,1,0,4,0.45,13,dark);
+    ramp.rotation.x=-.32;
+    const left=box(e,-2.1,2,0,.22,3,13,gold);
+    left.rotation.x=-.32;
+    const right=box(e,2.1,2,0,.22,3,13,gold);
+    right.rotation.x=-.32;
+    for(let i=0;i<9;i++){
+      const step=box(e,0,.45+i*.18,-5.5+i*1.35,3.6,.16,.9,floorMat);
+      escalators.push(step);
+    }
+  }
+  loc("escalators",-13,4,4);
+
+  // Glass elevators.
+  for(const x of [-30,30]){
+    box(root,x,7,0,4,13,4,glass);
+    box(root,x,7,2.1,3.5,12,.2,gold);
+    for(let y=2;y<18;y+=5){
+      box(root,x,y,2.3,2,.18,.15,yellow);
+    }
+  }
+  loc("glass_elevators",30,7,0);
+
+  // Food court on one side.
+  box(root,-37,5,-4,18,9,32,material("#e9e0d5"));
+  box(root,-37,9,-4,19,.4,33,gold);
+  for(let i=0;i<4;i++){
+    const z=-16+i*8;
+    box(root,-37,2,z,13,1.1,2,i%2?red:blue);
+    box(root,-37,2.8,z,12,.25,2.2,white);
+    for(const x of [-42,-32]){
+      cylinder(root,x,1,z+2,.25,.25,1, gold);
+    }
+  }
+  loc("food_court",-37,3,-4);
+
+  // Cinema with auditorium seats and screen.
+  box(root,37,5,-4,18,9,32,dark);
+  box(root,37,6,-19,15,6,.4,material("#151c2e"));
+  box(root,37,6,-18.7,13,5,.2,blue);
+  for(let row=0;row<4;row++)for(let col=0;col<5;col++){
+    box(root,31+col*2.5,1+row*.65,-10+row*4,1.8,1.1,1.3,red);
+  }
+  loc("cinema",37,3,-4);
+  loc("cinema_screen",37,6,-19);
+
+  // Gaming zone with arcade machines.
+  box(root,37,3,25,18,6,17,material("#29213e"));
+  for(let i=0;i<6;i++){
+    const x=30+(i%3)*6;
+    const z=20+Math.floor(i/3)*7;
+    box(root,x,2,z,2.2,3,1.5,i%2?pink:blue);
+    box(root,x,3,z+.8,1.7,1.2,.15,cyan);
+    sphere(root,x,3.8,z,.18,yellow);
+  }
+  loc("gaming_zone",37,3,25);
+
+  // Supermarket and grocery shelves.
+  box(root,-37,4,27,18,8,17,white);
+  for(let row=0;row<3;row++)for(let col=0;col<3;col++){
+    const x=-43+col*6,z=20+row*5;
+    box(root,x,2,z,1,4,4,gold);
+    for(let level=0;level<3;level++){
+      for(let k=0;k<3;k++){
+        box(root,x-0.3+k*.3,1+level*1.1,z+1.5,.25,.65,.35,k%2?green:red);
+      }
+    }
+  }
+  loc("supermarket",-37,3,27);
+
+  // Indoor plants and seating.
+  for(const x of [-30,-15,15,30]){
+    for(const z of [-10,12]){
+      cylinder(root,x,1,z,.8,1,.5,gold);
+      cylinder(root,x,2,z,.18,.25,2,material("#80502d"));
+      sphere(root,x,3.3,z,1.3,green);
+    }
+  }
+  for(let i=0;i<5;i++){
+    box(root,-5+i*2,1,12,1.8,.5,1,material("#805b48"));
+  }
+  loc("mall_seating",0,1,12);
+
+  // Parking lot and cars.
+  box(root,0,.02,48,82,.2,17,dark);
+  for(let i=0;i<8;i++){
+    const x=-35+i*10;
+    box(root,x,.2,48,4,.15,7,white);
+    if(i%2===0){
+      box(root,x,1,48,3.6,1.5,6,blue);
+      box(root,x,1.9,48,2,.5,2,glass);
+      cylinder(root,x-1.4,.5,45,.55,.55,.35,dark);
+      cylinder(root,x+1.4,.5,45,.55,.55,.35,dark);
+      cylinder(root,x-1.4,.5,51,.55,.55,.35,dark);
+      cylinder(root,x+1.4,.5,51,.55,.55,.35,dark);
+    }
+  }
+  loc("parking_area",0,1,48);
+
+  // Bright interior ceiling panels and decorative LED strips.
+  for(const y of [4,10,16]){
+    for(let x=-28;x<=28;x+=14){
+      box(root,x,y,-4,7,.12,1,yellow);
+      point(x,y-1,-4,0xffd88a,2.1,22);
+    }
+  }
+  for(let i=0;i<12;i++){
+    box(root,-30+i*5,20,19,.18,.2,.5,i%2?cyan:yellow);
+  }
+  const lights=[
+    point(0,17,3,0xffdfaa,4,65),
+    point(-37,9,-4,0xffb7d0,3,35),
+    point(37,9,-4,0x78baff,3,35),
+    point(37,8,25,0xff5dc7,3,30),
+    point(-37,8,27,0x7dffb0,2.5,30),
+    point(0,10,19,0x6bdfff,2.5,40)
+  ];
+
+  root.userData.shoppingMallFX={lights,escalators,locations};
+  root.userData.sceneLocations=locations;
+}
+
+function updateShoppingMall(root,dt,now){
+  const fx=root?.userData?.shoppingMallFX;
+  if(!fx)return;
+  const t=now*.001;
+  fx.lights.forEach((l,i)=>{
+    l.intensity=2.8+Math.sin(t*1.8+i*1.3)*.45;
+  });
+}
+
+
+function buildCollegeWorld(root){
+  const mat=(c,r=.68,metal=0,e=null,p=0)=>new THREE.MeshStandardMaterial({
+    color:c,roughness:r,metalness:metal,
+    ...(e?{emissive:new THREE.Color(e),emissiveIntensity:p}:{})
+  });
+  const cream=mat("#f0e7d5"),white=mat("#f5f6f7"),brick=mat("#b96c50");
+  const blue=mat("#3b91c9",.3,0,"#12558d",.45);
+  const glass=mat("#72c9e8",.18,.4,"#146b8a",.3);
+  const gold=mat("#d5aa55",.3,.55);
+  const green=mat("#34834c"),dark=mat("#263246");
+  const red=mat("#b9364c"),wood=mat("#805437");
+  const warm=mat("#fff0b2",.25,0,"#ffc34f",2);
+  const cyan=mat("#83eaff",.2,0,"#20a9dd",1.8);
+
+  const box=(x,y,z,w,h,d,material,parent=root)=>{
+    const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const sphere=(x,y,z,r,material,parent=root)=>{
+    const o=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const cylinder=(x,y,z,r1,r2,height,material,parent=root)=>{
+    const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,height,12),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const point=(x,y,z,color,power,range=0)=>{
+    const l=new THREE.PointLight(color,power,range,1.5);
+    l.position.set(x,y,z);root.add(l);return l;
+  };
+  const locations={};
+  const loc=(name,x,y,z)=>locations[name]={x,y,z};
+
+  // Campus grounds, pathways and central courtyard.
+  box(0,-1,0,110,1.5,105,mat("#9baf86"));
+  box(0,-.12,0,76,.25,70,mat("#c7c6b9"));
+  box(0,.03,38,18,.2,30,mat("#b8b7ac"));
+  box(0,.02,-38,70,.2,9,mat("#a5a7a5"));
+
+  // Main academic block.
+  box(0,7,-24,52,14,19,cream);
+  box(0,14.3,-24,55,.7,22,brick);
+  box(0,1,-13,54,1,2,gold);
+  for(let floor=0;floor<3;floor++){
+    const y=3+floor*5;
+    for(let x=-22;x<=22;x+=8){
+      box(x,y,-13,4.8,3.4,.25,glass);
+      box(x,y+1.9,-12.8,5,.25,.25,gold);
+    }
+  }
+  box(0,2,-12,12,4,.8,blue);
+  box(0,4.3,-11.5,8,.35,.2,gold);
+  for(const x of [-20,-10,10,20]){
+    cylinder(x,2,-11,.45,.55,4,white);
+  }
+  box(0,15.2,-24,18,.8,5,blue);
+  loc("main_entrance",0,2,-11);
+  loc("academic_block",0,7,-24);
+
+  // Classroom wings and visible doors.
+  for(const x of [-20,20]){
+    box(x,5,-3,15,10,17,white);
+    box(x,10.2,-3,16,.5,18,blue);
+    for(let floor=0;floor<2;floor++){
+      for(let j=0;j<3;j++){
+        box(x-5+j*5,3+floor*5,5,2.8,2.7,.2,glass);
+      }
+    }
+  }
+  loc("classrooms",-20,3,-3);
+  loc("lecture_rooms",20,3,-3);
+
+  // Computer laboratory with rows of computer desks.
+  box(-38,4,-20,18,8,18,cream);
+  box(-38,8.2,-20,19,.4,19,blue);
+  for(let row=0;row<3;row++)for(let col=0;col<3;col++){
+    const x=-44+col*6,z=-25+row*5;
+    box(x,1.6,z,4,.5,1.8,wood);
+    box(x,2.5,z,1.6,1.1,.18,dark);
+    box(x,2.55,z+.12,1.35,.8,.1,cyan);
+    box(x,1.1,z,1,.15,.7,dark);
+  }
+  loc("computer_lab",-38,3,-20);
+
+  // Library with shelves, reading tables and windows.
+  box(38,4,-20,18,8,18,cream);
+  box(38,8.2,-20,19,.4,19,gold);
+  for(let row=0;row<2;row++){
+    for(let col=0;col<3;col++){
+      const x=32+col*6,z=-25+row*7;
+      box(x,3,z,1,5,4,wood);
+      for(let level=0;level<4;level++){
+        for(let k=0;k<3;k++){
+          box(x-.3+k*.3,1+level*1.1,z+2.1,.2,.7,.2,k%2?red:blue);
+        }
+      }
+    }
+  }
+  for(let i=0;i<3;i++)box(34+i*4,1.5,-12,3,.3,2,wood);
+  loc("library",38,3,-20);
+
+  // Auditorium and presentation stage.
+  box(0,5,18,34,10,17,dark);
+  box(0,4,9,22,1,1.5,red);
+  box(0,7,9,25,5,.5,blue);
+  box(0,7.5,8.6,20,3.8,.15,cyan);
+  for(let row=0;row<4;row++)for(let col=0;col<8;col++){
+    box(-13+col*3.7,1+row*.35,13+row*2,2.5,1.3,1.2,red);
+  }
+  loc("auditorium",0,4,18);
+  loc("auditorium_stage",0,6,9);
+
+  // Canteen and outdoor food tables.
+  box(-39,4,8,18,8,17,brick);
+  box(-39,8.2,8,19,.4,18,gold);
+  box(-39,2,0,14,1,1.5,wood);
+  for(let i=0;i<3;i++){
+    const x=-45+i*6;
+    cylinder(x,1.1,14,1.1,1.1,.4,white);
+    for(const z of [12,16])box(x,1, z,.8,1.5,.8,red);
+  }
+  loc("canteen",-39,3,8);
+  loc("food_counter",-39,2,0);
+
+  // Principal office and staff room.
+  box(39,3,7,17,6,14,white);
+  box(39,6.2,7,18,.4,15,blue);
+  box(39,1.5,7,7,.5,3,wood);
+  box(39,2.5,5,2,1.5,.2,wood);
+  loc("principal_office",39,2,7);
+  loc("staff_room",39,2,17);
+
+  // Boys and girls hostel buildings.
+  for(const x of [-43,43]){
+    box(x,6,38,16,12,17,cream);
+    box(x,12.2,38,17,.5,18,brick);
+    for(let floor=0;floor<3;floor++){
+      for(let j=0;j<3;j++){
+        box(x-5+j*5,3+floor*3.2,29,2.8,2.1,.2,glass);
+      }
+    }
+  }
+  loc("boys_hostel",-43,5,38);
+  loc("girls_hostel",43,5,38);
+
+  // Sports field, track, goal posts and basketball court.
+  box(0,.05,58,66,.25,25,green);
+  box(0,.2,58,38,.12,18,white);
+  for(const x of [-19,19]){
+    box(x,1,58,.5,2,.5,white);
+    box(x,2,58,4,.3,.5,white);
+  }
+  box(0,.25,58,.15,.1,18,white);
+  box(0,.3,58,12,.12,.2,white);
+  loc("sports_ground",0,1,58);
+
+  // Garden, trees, flower beds and seating.
+  for(let i=0;i<18;i++){
+    const x=-48+(i%9)*12;
+    const z=-5+Math.floor(i/9)*13;
+    cylinder(x,.8,z,.45,.65,1.6,wood);
+    sphere(x,2,z,1.5,green);
+    for(let j=0;j<3;j++)sphere(x+(j-1)*.5,2.5,z,.24,j%2?warm:mat("#ed9aba"));
+  }
+  for(let i=0;i<8;i++){
+    const x=-28+i*8;
+    box(x,.2,30,2,.3,1.2,green);
+    sphere(x,.6,30,.35,mat("#f18bb2"));
+  }
+  loc("college_garden",0,1,30);
+
+  // Campus entrance gate and security cabin.
+  for(const x of [-12,12]){
+    box(x,3,48,1,6,1,gold);
+    sphere(x,6.5,48,.55,warm);
+  }
+  box(0,6,48,25,.7,1,gold);
+  box(0,5,48,13,1,.3,blue);
+  box(17,2,48,6,4,5,white);
+  box(17,3,45.4,3,1.5,.2,glass);
+  loc("campus_gate",0,3,48);
+  loc("security_cabin",17,2,48);
+
+  // Parking with motorcycles and cars.
+  box(-20,.02,49,20,.15,12,dark);
+  for(let i=0;i<5;i++){
+    const x=-28+i*4;
+    box(x,.2,49,2,.12,5,white);
+    box(x,.9,49,1.8,1.2,3.5,blue);
+    sphere(x,.9,47,.45,dark);
+    sphere(x,.9,51,.45,dark);
+  }
+  loc("college_parking",-20,1,49);
+
+  // Bright ceiling and outdoor pathway lights.
+  const lights=[];
+  for(const x of [-20,0,20]){
+    lights.push(point(x,13,-20,0xffdfa1,3.2,35));
+    lights.push(point(x,8,18,0x9cddff,2.5,30));
+  }
+  for(const x of [-25,-12,0,12,25]){
+    cylinder(x,2,37,.13,.13,4,gold);
+    sphere(x,4.2,37,.38,warm);
+    lights.push(point(x,4,37,0xffd18a,1.5,15));
+  }
+  lights.push(point(0,12,48,0xffd18a,2.5,25));
+  lights.push(point(-38,7,-20,0x72dfff,2,20));
+  lights.push(point(38,7,-20,0xffdf9b,2,20));
+
+  root.userData.collegeFX={lights,locations};
+  root.userData.sceneLocations=locations;
+}
+
+function updateCollegeLights(root,dt,now){
+  const fx=root?.userData?.collegeFX;
+  if(!fx)return;
+  const t=now*.001;
+  fx.lights.forEach((l,i)=>{
+    l.intensity=2.2+Math.sin(t*1.6+i*.9)*.35;
+  });
+}
+
+
+function buildMetroCityWorld(root){
+  const mat=(c,r=.65,metal=0,e=null,p=0)=>new THREE.MeshStandardMaterial({
+    color:c,roughness:r,metalness:metal,
+    ...(e?{emissive:new THREE.Color(e),emissiveIntensity:p}:{})
+  });
+  const concrete=mat("#89939e"),road=mat("#303b4a"),white=mat("#e8edf1");
+  const glass=mat("#65c5e8",.18,.45,"#145d83",.35);
+  const blue=mat("#278bd4",.25,.2,"#07528e",.7);
+  const cyan=mat("#65e8ff",.2,0,"#12b9e8",2);
+  const pink=mat("#ff65b7",.2,0,"#e51c91",2);
+  const yellow=mat("#ffe09a",.2,0,"#ffba38",2);
+  const dark=mat("#172333"),green=mat("#34864e"),red=mat("#d8484e");
+  const gold=mat("#d5ad62",.3,.55);
+
+  const box=(parent,x,y,z,w,h,d,material)=>{
+    const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const sphere=(parent,x,y,z,r,material)=>{
+    const o=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const cylinder=(parent,x,y,z,r1,r2,height,material)=>{
+    const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,height,12),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const point=(x,y,z,color,power,range=0)=>{
+    const l=new THREE.PointLight(color,power,range,1.5);
+    l.position.set(x,y,z);root.add(l);return l;
+  };
+  const locations={};
+  const loc=(name,x,y,z)=>locations[name]={x,y,z};
+
+  // City ground and main roads.
+  box(root,0,-1,0,110,1.5,105,mat("#899a83"));
+  box(root,0,-.1,0,100,.25,15,road);
+  box(root,0,-.08,0,2,.08,15,yellow);
+  box(root,0,-.08,0,15,.08,100,road);
+  for(let z=-45;z<=45;z+=8){
+    box(root,0,.06,z,.25,.08,3,white);
+  }
+  for(let x=-45;x<=45;x+=8){
+    box(root,x,.06,0,3,.08,.25,white);
+  }
+
+  // Modern city buildings with illuminated windows.
+  const buildings=[
+    [-35,-25,14,24,16],[-20,-32,12,34,15],
+    [20,-30,14,29,16],[37,-20,13,21,15],
+    [-38,22,15,25,15],[-20,34,12,30,14],
+    [22,30,14,28,15],[39,20,12,20,15]
+  ];
+  buildings.forEach((b,i)=>{
+    const [x,z,w,h,d]=b;
+    box(root,x,h/2,z,w,h,d,i%2?blue:concrete);
+    box(root,x,h+.3,z,w+.5,.6,d+.5,dark);
+    for(let y=3;y<h-2;y+=4){
+      for(let wx=-w/2+2;wx<w/2;wx+=3){
+        box(root,x+wx,y,z+d/2+.08,1.5,2,.12,i%2?cyan:yellow);
+        box(root,x+wx,y,z-d/2-.08,1.5,2,.12,glass);
+      }
+    }
+  });
+
+  // Flyover and support pillars.
+  box(root,0,9,-42,85,1.4,9,concrete);
+  box(root,0,9.8,-42,85,.2,8,road);
+  for(let x=-36;x<=36;x+=12){
+    box(root,x,4,-42,1.5,8,1.5,concrete);
+    box(root,x,10,-42,2,.2,9,white);
+  }
+  loc("city_flyover",0,10,-42);
+
+  // Metro entrance building above ground.
+  box(root,0,3,18,24,6,12,white);
+  box(root,0,6.2,18,25,.5,13,blue);
+  box(root,0,3,24,17,4,.3,glass);
+  box(root,0,6.8,18,12,.3,cyan);
+  box(root,-8,1,19,4,2,5,dark);
+  box(root,8,1,19,4,2,5,dark);
+  loc("metro_entrance",0,3,18);
+
+  // Underground station floor and open cutaway walls.
+  box(root,0,-10,0,60,1,65,concrete);
+  box(root,-29,-5,0,1,10,65,concrete);
+  box(root,29,-5,0,1,10,65,concrete);
+  box(root,0,-1.5,-32,60,7,1,concrete);
+  box(root,0,-1.5,32,60,7,1,concrete);
+  box(root,0,-1,0,57,.5,62,dark);
+
+  // Platforms on both sides of central tracks.
+  box(root,-10,-6,0,11,.7,56,mat("#c5cbd0"));
+  box(root,10,-6,0,11,.7,56,mat("#c5cbd0"));
+  box(root,-10,-5.55,0,10,.12,54,yellow);
+  box(root,10,-5.55,0,10,.12,54,yellow);
+  loc("platform_one",-10,-5,0);
+  loc("platform_two",10,-5,0);
+
+  // Rails and sleepers.
+  for(const x of [-2.2,2.2]){
+    box(root,x,-7,0,.25,.3,60,gold);
+  }
+  for(let z=-28;z<=28;z+=2){
+    box(root,0,-7.2,z,5,.25,.45,concrete);
+  }
+
+  // Tunnel walls, ceiling ribs and tunnel lights.
+  box(root,0,-2,0,9,.6,58,dark);
+  for(let z=-27;z<=27;z+=6){
+    box(root,-4.5,-4,z,.3,5,.3,blue);
+    box(root,4.5,-4,z,.3,5,.3,blue);
+    box(root,0,-2.1,z,8,.25,.3,cyan);
+  }
+  loc("underground_tunnel",0,-5,-25);
+
+  // Metro train built as a real group so every part moves together.
+  const train=new THREE.Group();
+  train.position.set(0,-5.4,-18);
+  root.add(train);
+  box(train,0,0,0,7,3.5,13,blue);
+  box(train,0,1.15,0,6.8,.35,12.5,white);
+  box(train,0,.3,6.65,6.6,2.4,.4,white);
+  box(train,0,.3,-6.65,6.6,2.4,.4,white);
+  for(let z=-5;z<=5;z+=3.3){
+    box(train,-3.56,.25,z,.12,1.8,2.4,gold);
+    box(train,3.56,.25,z,.12,1.8,2.4,gold);
+    box(train,-3.58,.35,z, .08,1.3,2,glass);
+    box(train,3.58,.35,z, .08,1.3,2,glass);
+  }
+  box(train,0,-1.8,0,7,.3,12,dark);
+  for(const z of [-4,4]){
+    for(const x of [-2.5,2.5]){
+      cylinder(train,x,-1.9,z,.65,.65,.4,dark);
+    }
+  }
+  box(train,0,1.8,0,2,.15,10,cyan);
+  loc("metro_train",0,-5,0);
+  loc("train_front",0,-5,6);
+
+  // Ticket counters and automatic smart gates.
+  box(root,-20,-3,20,13,4,6,white);
+  box(root,-20,-1,17,13,.5,6,blue);
+  for(let i=0;i<3;i++){
+    box(root,-24+i*4,-2,16,2,2,.25,glass);
+  }
+  loc("ticket_counter",-20,-3,20);
+  for(let i=0;i<5;i++){
+    const x=-5+i*2.5;
+    box(root,x,-6,22,1.5,2,.4,blue);
+    box(root,x,-5,22,.8,.2,.5,cyan);
+  }
+  loc("smart_ticket_gates",0,-6,22);
+
+  // Escalators and staircases.
+  for(const x of [-23,23]){
+    const ramp=box(root,x,-4,8,4,.5,16,dark);
+    ramp.rotation.x=-.4;
+    const rail1=box(root,x-2.2,-2,8,.2,3,16,gold);
+    rail1.rotation.x=-.4;
+    const rail2=box(root,x+2.2,-2,8,.2,3,16,gold);
+    rail2.rotation.x=-.4;
+  }
+  for(let i=0;i<7;i++){
+    box(root,-15,-8+i*.35,14+i*1.3,5,.25,1.3,white);
+  }
+  loc("escalators",-23,-4,8);
+  loc("stairs",-15,-7,17);
+
+  // Station benches, signboards and platform lamps.
+  for(const x of [-13,13]){
+    for(const z of [-20,-8,8,20]){
+      box(root,x,-5,z,4,.4,1.3,red);
+      box(root,x,-4.3,z-.5,.3,1.2,.3,gold);
+      box(root,x,-4.3,z+.5,.3,1.2,.3,gold);
+    }
+  }
+  for(const z of [-24,-12,0,12,24]){
+    box(root,-10,-3,z,.15,3,.15,gold);
+    sphere(root,-10,-1.3,z,.4,yellow);
+    box(root,10,-3,z,.15,3,.15,gold);
+    sphere(root,10,-1.3,z,.4,cyan);
+  }
+  box(root,0,-1,27,14,1,1,blue);
+  box(root,0,-.35,26.4,10,.25,.2,cyan);
+  loc("platform_signs",0,-1,27);
+
+  // Bus terminal, taxi stand and city vehicles.
+  box(root,-35,.05,43,25,.2,12,road);
+  for(let i=0;i<3;i++){
+    const x=-43+i*8;
+    box(root,x,1,43,6,2,3,i%2?blue:red);
+    box(root,x,2,43,3,1.2,2,glass);
+    for(const z of [41,45]){
+      cylinder(root,x-2,0.7,z,.55,.55,.35,dark);
+      cylinder(root,x+2,0.7,z,.55,.55,.35,dark);
+    }
+  }
+  loc("bus_terminal",-35,1,43);
+  box(root,35,.05,43,22,.2,12,road);
+  for(let i=0;i<3;i++){
+    const x=28+i*7;
+    box(root,x,1,43,4,1.5,6,yellow);
+    box(root,x,1.8,43,2.3,.5,2.5,glass);
+  }
+  loc("taxi_stand",35,1,43);
+
+  // Streetlights and colorful city signage.
+  const lights=[];
+  for(let x=-40;x<=40;x+=20){
+    const l=cylinder(root,x,4,8,.16,.22,8,gold);
+    sphere(root,x,8.2,8,.45,yellow);
+    lights.push(point(x,8,8,0xffd58a,2.5,25));
+  }
+  for(const x of [-20,20]){
+    box(root,x,12,18,9,2,.5,dark);
+    box(root,x,12.2,17.7,7,.8,.15,x<0?pink:cyan);
+    lights.push(point(x,13,18,x<0?0xff54b5:0x4ddfff,2.2,25));
+  }
+  for(const z of [-20,20]){
+    lights.push(point(0,-2,z,0x66dfff,2.5,25));
+  }
+  lights.push(point(0,5,18,0xffd18a,3,35));
+  lights.push(point(0,-1,0,0x6ceaff,3,40));
+
+  root.userData.metroFX={train,lights,locations};
+  root.userData.sceneLocations=locations;
+}
+
+function updateMetroCity(root,dt,now){
+  const fx=root?.userData?.metroFX;
+  if(!fx)return;
+  const t=now*.001;
+  fx.train.position.z=-18+Math.sin(t*.42)*13;
+  fx.lights.forEach((l,i)=>{
+    l.intensity=2.2+Math.sin(t*1.7+i*1.2)*.4;
+  });
+}
+
+
+function buildFireRescueWorld(root){
+  const mat=(c,r=.7,metal=0,e=null,p=0)=>new THREE.MeshStandardMaterial({
+    color:c,roughness:r,metalness:metal,
+    ...(e?{emissive:new THREE.Color(e),emissiveIntensity:p}:{})
+  });
+  const concrete=mat("#aeb7bd"),road=mat("#343b45"),white=mat("#f0eee8");
+  const red=mat("#c93436"),darkred=mat("#801d25"),blue=mat("#237bb5");
+  const glass=mat("#75c9e8",.2,.25,"#174f72",.4);
+  const metal=mat("#6c7a86",.35,.7),dark=mat("#202a35");
+  const yellow=mat("#ffcf45",.3,0,"#ffad16",1);
+  const green=mat("#4b9b5a"),orange=mat("#ff6c22",.25,0,"#ff3b00",2.5);
+  const cyan=mat("#42dfff",.2,0,"#08bce8",2);
+
+  const box=(parent,x,y,z,w,h,d,material)=>{
+    const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const sphere=(parent,x,y,z,r,material)=>{
+    const o=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const cylinder=(parent,x,y,z,r1,r2,height,material)=>{
+    const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,height,12),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const point=(x,y,z,color,power,range)=>{
+    const l=new THREE.PointLight(color,power,range,1.5);
+    l.position.set(x,y,z);root.add(l);return l;
+  };
+  const locations={};
+  const loc=(name,x,y,z)=>locations[name]={x,y,z};
+
+  // Fire station campus and access road.
+  box(root,0,-.8,0,100,1.2,90,mat("#78956e"));
+  box(root,0,-.05,25,90,.2,13,road);
+  box(root,0,.08,25,1,.08,12,yellow);
+  for(let x=-40;x<=40;x+=10){
+    box(root,x,.08,25,4,.08,.2,white);
+  }
+  loc("emergency_road",0,0,25);
+
+  // Main fire station building.
+  box(root,0,5,-20,42,10,20,white);
+  box(root,0,10.3,-20,44,.7,22,red);
+  box(root,0,11,-20,12,.8,5,darkred);
+  box(root,0,11.5,-20,8,.25,3,yellow);
+  box(root,0,5.5,-9.7,40,7,.3,red);
+  box(root,-13,4,-9.4,12,6,.3,glass);
+  box(root,13,4,-9.4,12,6,.3,glass);
+  loc("fire_station",0,5,-20);
+
+  // Vehicle garage bays with raised doors.
+  for(let i=0;i<3;i++){
+    const x=-14+i*14;
+    box(root,x,4,-8,11,7,.35,dark);
+    box(root,x,4,-7.75,9.5,5.8,.2,metal);
+    for(let y=1;y<=5;y+=2){
+      box(root,x,y,-7.6,9,.12,.1,white);
+    }
+    box(root,x,7.5,-7.4,10,.4,.3,yellow);
+  }
+  loc("fire_engine_garage",0,4,-8);
+
+  // Control room and emergency dispatch office.
+  box(root,-25,3,-19,10,6,12,blue);
+  box(root,-25,5,-12.8,8,2,.2,glass);
+  box(root,-25,2,-19,5,1,.3,dark);
+  for(let i=0;i<3;i++){
+    box(root,-28+i*2.5,3,-18,1.7,1.2,.15,cyan);
+  }
+  loc("emergency_control_room",-25,3,-19);
+
+  // Fire station flag, alarm bell and watch tower.
+  box(root,24,7,-24,6,14,6,concrete);
+  box(root,24,15,-24,7,.5,7,red);
+  cylinder(root,24,17,-24,.18,.18,4,metal);
+  sphere(root,24,19,-24,.8,red);
+  loc("watch_tower",24,7,-24);
+  cylinder(root,0,12,-20,.5,.5,1.4,metal);
+  sphere(root,0,13,-20,.6,yellow);
+
+  // Vehicle creator: body, cab, wheels, lights and ladder/hose.
+  function vehicle(x,z,type,color){
+    const g=new THREE.Group();
+    g.position.set(x,0,z);
+    root.add(g);
+    const isAmb=type==="ambulance";
+    const length=isAmb?9:12;
+    box(g,0,1.5,0,4,2.5,length,color);
+    box(g,0,3,2.5,3.8,1.5,4.2,color);
+    box(g,0,3.1,4.65,3.4,1.1,.2,glass);
+    box(g,-1.95,2.9,1.8,.12,1.3,2.6,glass);
+    box(g,1.95,2.9,1.8,.12,1.3,2.6,glass);
+    for(const side of [-1,1]){
+      for(const wz of [-3.5,3.5]){
+        cylinder(g,side*2,1,wz,.85,.85,.45,dark);
+        cylinder(g,side*2,1,wz,.4,.4,.47,metal);
+      }
+    }
+    box(g,0,2.9,-.4,3.5,.25,.3,white);
+    if(!isAmb){
+      box(g,0,3.2,-2,1,.25,8,metal);
+      box(g,0,4.1,-2,1,.2,8,yellow);
+      box(g,-.5,4.1,-2,.15,1,8,metal);
+      box(g,.5,4.1,-2,.15,1,8,metal);
+      cylinder(g,0,3,-5,1.1,1.1,1,red);
+      box(g,0,2.1,0,1,.25,5,metal);
+      box(g,-2.05,3.8,2,.6,.4,.5,red);
+      box(g,2.05,3.8,2,.6,.4,.5,red);
+      loc("fire_hose_vehicle",x,2,z);
+    }else{
+      box(g,0,3.9,-1,2.5,.25,2,white);
+      box(g,0,4.15,-1,1.3,.15,.2,red);
+      box(g,0,4.15,-1, .2,.15,1.2,red);
+    }
+    return g;
+  }
+  const engine=vehicle(-18,14,"fire_engine",red);
+  const secondEngine=vehicle(0,14,"fire_engine",darkred);
+  const ambulance=vehicle(19,14,"ambulance",white);
+  loc("fire_engine",-18,2,14);
+  loc("rescue_fire_engine",0,2,14);
+  loc("ambulance",19,2,14);
+
+  // Fire hydrants and hose stations.
+  for(const x of [-30,-8,13,32]){
+    cylinder(root,x,1,29,.6,.7,2,red);
+    cylinder(root,x,2,29,.35,.35,.5,yellow);
+    sphere(root,x,2.5,29,.4,red);
+  }
+  loc("fire_hydrants",13,1,29);
+
+  // Emergency training tower with ladder and rescue platform.
+  box(root,34,8,-4,9,16,9,concrete);
+  for(let y=2;y<15;y+=3){
+    box(root,34,y,-8.6,6,1,.2,red);
+    box(root,34,y,-8.4,4,.15,.2,yellow);
+  }
+  for(let y=1;y<14;y+=1.5){
+    box(root,29,y,-4,.25,1,.25,yellow);
+    box(root,31,y,-4,.25,1,.25,yellow);
+    box(root,30,y,-4,.2,.15,.2,metal);
+  }
+  loc("rescue_training_tower",34,8,-4);
+
+  // Separate emergency scene: burning building.
+  box(root,-26,5,47,19,10,14,mat("#786d67"));
+  box(root,-26,10.3,47,20,.6,15,darkred);
+  box(root,-26,5.5,39.8,18,7,.3,red);
+  for(const x of [-32,-26,-20]){
+    box(root,x,6,39.5,2.5,3,.25,glass);
+  }
+  box(root,-26,2,39.4,4,4,.3,dark);
+  loc("burning_building",-26,5,47);
+  loc("rescue_scene",-26,1,39);
+
+  // Animated flame clusters.
+  const flames=[];
+  for(let i=0;i<13;i++){
+    const flame=new THREE.Group();
+    const x=-33+(i%5)*3.3;
+    const z=42+Math.floor(i/5)*3.1;
+    flame.position.set(x,5+((i*7)%4)*.5,z);
+    root.add(flame);
+    const material=i%2?orange:yellow;
+    const base=sphere(flame,0,0,0,.9,material);
+    base.scale.set(.75,1.4,.75);
+    const tip=new THREE.Mesh(new THREE.ConeGeometry(.65,2.2,9),orange);
+    tip.position.y=1.5;
+    flame.add(tip);
+    flames.push({group:flame,base,phase:i*.8});
+  }
+  const fireLight=point(-26,9,45,0xff4b12,4,35);
+  const fireLight2=point(-31,7,43,0xffa12c,2.5,22);
+
+  // Smoke clouds made of separate animated puffs.
+  const smokeMat=mat("#656b72",1,0);
+  const smoke=[];
+  for(let i=0;i<9;i++){
+    const puff=sphere(root,-26+(i%3)*2,12+Math.floor(i/3)*2,45,.9+(i%3)*.25,smokeMat);
+    smoke.push({mesh:puff,phase:i*.9,baseY:puff.position.y});
+  }
+
+  // Rescue water stream and hose line.
+  const hose=cylinder(root,-16,1.2,32,.13,.13,14,dark);
+  hose.rotation.x=Math.PI/2;
+  const water=box(root,-26,6,34,.16,.16,9,cyan);
+  water.rotation.x=-.18;
+  loc("water_hose",-16,1,32);
+  loc("water_rescue_stream",-26,6,34);
+
+  // Rescue ladder extended toward the burning building.
+  const ladder=new THREE.Group();
+  ladder.position.set(-15,2,36);
+  ladder.rotation.z=-.35;
+  root.add(ladder);
+  for(const x of [-1,1]){
+    box(ladder,x,4,0,.18,8,.18,metal);
+  }
+  for(let y=0;y<=8;y+=.8){
+    box(ladder,0,y,0,2,.14,.18,yellow);
+  }
+  loc("rescue_ladder",-15,4,36);
+
+  // Training yard, cones and rescue equipment.
+  for(let i=0;i<6;i++){
+    const x=15+(i%3)*4;
+    const z=38+Math.floor(i/3)*5;
+    cylinder(root,x,1,z,.65,.12,1.8,orange);
+  }
+  box(root,25,1,38,10,2,5,blue);
+  box(root,25,2.2,38,8,.3,4,white);
+  loc("rescue_training_ground",20,1,38);
+
+  // Yard lamps.
+  const lamps=[];
+  for(const x of [-40,-15,15,40]){
+    cylinder(root,x,4,25,.15,.2,8,metal);
+    sphere(root,x,8.2,25,.45,yellow);
+    lamps.push(point(x,8,25,0xffd58a,2,24));
+  }
+  lamps.push(fireLight,fireLight2);
+  root.userData.fireRescueFX={flames,smoke,lamps,engine,secondEngine,ambulance,water};
+  root.userData.sceneLocations=locations;
+}
+
+function updateFireRescueWorld(root,dt,now){
+  const fx=root?.userData?.fireRescueFX;
+  if(!fx)return;
+  const t=now*.001;
+  fx.flames.forEach((f,i)=>{
+    const pulse=1+Math.sin(t*7+f.phase)*.22;
+    f.group.scale.set(pulse,1+Math.sin(t*9+f.phase)*.25,pulse);
+    f.group.rotation.y=Math.sin(t*2+f.phase)*.18;
+  });
+  fx.smoke.forEach(s=>{
+    const phase=(t*.45+s.phase)%5;
+    s.mesh.position.y=s.baseY+phase*1.4;
+    s.mesh.position.x=-26+Math.sin(t*.8+s.phase)*1.2;
+    const scale=.8+phase*.22;
+    s.mesh.scale.setScalar(scale);
+  });
+  fx.lamps.forEach((l,i)=>{
+    l.intensity=2+Math.sin(t*5+i*1.4)*.65;
+  });
+  fx.water.material.opacity=.65+Math.sin(t*8)*.2;
+}
+
+
+function buildConstructionWorld(root){
+  const mat=(c,r=.7,metal=0,e=null,p=0)=>new THREE.MeshStandardMaterial({
+    color:c,roughness:r,metalness:metal,
+    ...(e?{emissive:new THREE.Color(e),emissiveIntensity:p}:{})
+  });
+  const ground=mat("#879879"),concrete=mat("#aeb6bb"),dark=mat("#303943");
+  const road=mat("#3a424b"),yellow=mat("#ffcc37",.35,0,"#ffae00",.7);
+  const orange=mat("#ed812c"),blue=mat("#287fae"),glass=mat("#76c9e5",.2,.25);
+  const steel=mat("#687984",.35,.7),white=mat("#f1eee5");
+  const green=mat("#4d9658"),red=mat("#cf4242");
+
+  const box=(parent,x,y,z,w,h,d,material)=>{
+    const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const cylinder=(parent,x,y,z,r1,r2,height,material,segments=12)=>{
+    const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,height,segments),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const sphere=(parent,x,y,z,r,material)=>{
+    const o=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const point=(x,y,z,color,power,range)=>{
+    const l=new THREE.PointLight(color,power,range,1.5);
+    l.position.set(x,y,z);root.add(l);return l;
+  };
+  const locations={};
+  const loc=(name,x,y,z)=>locations[name]={x,y,z};
+
+  // Construction campus and roads.
+  box(root,0,-.8,0,110,1.3,100,ground);
+  box(root,0,-.05,34,100,.2,12,road);
+  box(root,0,.08,34,1,.08,11,yellow);
+  box(root,-35,.05,0,12,.2,85,road);
+  for(let x=-45;x<=45;x+=10)box(root,x,.08,34,4,.07,.18,white);
+  loc("construction_access_road",0,0,34);
+
+  // Multi-floor building under construction.
+  const building=new THREE.Group();
+  building.position.set(-24,0,-19);
+  root.add(building);
+  box(building,0,1,0,25,2,20,concrete);
+  for(let floor=0;floor<5;floor++){
+    const y=3+floor*5;
+    box(building,0,y,0,24,.5,19,concrete);
+    for(const x of [-11,0,11]){
+      for(const z of [-8,0,8]){
+        box(building,x,y+2.5,z,.8,5,.8,steel);
+      }
+    }
+    for(const x of [-8,0,8]){
+      box(building,x,y+2.5,9.6,4,4,.2,glass);
+    }
+    // Exposed construction floor edges and safety rails.
+    box(building,0,y+4.8,-9.5,24,.25,.25,yellow);
+    box(building,-12,y+4.8,0,.25,.25,19,yellow);
+    box(building,12,y+4.8,0,.25,.25,19,yellow);
+  }
+  box(building,0,28,0,25,.5,20,concrete);
+  loc("highrise_construction",-24,12,-19);
+  loc("building_scaffolding",-37,10,-19);
+
+  // Scaffold frames on one side of the building.
+  for(let level=0;level<6;level++){
+    const y=2+level*4.5;
+    for(const x of [-39,-35,-31]){
+      cylinder(root,x,y,-8,.12,.12,4.5,orange);
+    }
+    box(root,-35,y,-8,8,.14,.2,steel);
+    box(root,-35,y,-8,.2,4.5,.2,steel);
+  }
+  loc("scaffolding",-35,10,-8);
+
+  // Tower crane with animated rotating boom and hook.
+  const crane=new THREE.Group();
+  crane.position.set(7,0,-23);
+  root.add(crane);
+  box(crane,0,15,0,2,30,2,yellow);
+  for(let y=2;y<29;y+=3){
+    box(crane,0,y,0,2.2,.18,2.2,steel);
+    box(crane,-.9,y,0,.15,3,.15,steel);
+    box(crane,.9,y,0,.15,3,.15,steel);
+  }
+  const boom=new THREE.Group();
+  boom.position.set(0,29,0);
+  crane.add(boom);
+  box(boom,11,0,0,25,.9,1.2,yellow);
+  box(boom,-5,0,0,12,.7,1,orange);
+  for(let x=-10;x<=22;x+=4){
+    box(boom,x,-.7,0,.15,1.5,.15,steel);
+  }
+  box(boom,0,-1,0,1,2,1,steel);
+  const cable=box(boom,19,-5,0,.12,9,.12,dark);
+  const hook=sphere(boom,19,-10,0,.65,orange);
+  for(const x of [-5,5]){
+    box(crane,x,29,0,.4,.4,.4,steel);
+  }
+  loc("tower_crane",7,15,-23);
+  loc("crane_operator_cabin",7,27,-23);
+  loc("crane_loading_area",25,17,-23);
+
+  // Mobile crane with telescopic arm.
+  const mobileCrane=new THREE.Group();
+  mobileCrane.position.set(27,0,4);
+  root.add(mobileCrane);
+  box(mobileCrane,0,1,0,7,2.2,12,orange);
+  box(mobileCrane,0,2.5,3,4,2.5,4,glass);
+  const arm=box(mobileCrane,0,5,-4,1.1,1.1,13,yellow);
+  arm.rotation.x=-.25;
+  for(const side of [-1,1]){
+    for(const z of [-4,4]){
+      cylinder(mobileCrane,side*3,1,z,1,1,.6,dark);
+    }
+  }
+  loc("mobile_crane",27,2,4);
+
+  // Excavator with moving arm and bucket.
+  const excavator=new THREE.Group();
+  excavator.position.set(-4,0,12);
+  root.add(excavator);
+  box(excavator,0,1,0,7,1.7,5,dark);
+  box(excavator,0,2.5,0,4,2.5,4,orange);
+  box(excavator,0,3.8,1,3,1.5,2,glass);
+  for(const side of [-1,1]){
+    cylinder(excavator,side*3,1,0,1.1,1.1,1,dark);
+  }
+  const armGroup=new THREE.Group();
+  armGroup.position.set(0,3.2,-1.8);
+  excavator.add(armGroup);
+  const arm1=box(armGroup,0,2,-2,.8,4,.8,yellow);
+  arm1.rotation.x=-.35;
+  const arm2=box(armGroup,0,1,-4,.6,3,.6,orange);
+  arm2.rotation.x=.35;
+  box(armGroup,0,-.2,-5.2,2,.7,1.5,dark);
+  loc("excavator",-4,2,12);
+  loc("excavator_digging_area",-4,0,7);
+
+  // Bulldozer.
+  const bulldozer=new THREE.Group();
+  bulldozer.position.set(17,0,17);
+  root.add(bulldozer);
+  box(bulldozer,0,1,0,8,2,7,yellow);
+  box(bulldozer,0,2.7,-1,4,2,3,glass);
+  box(bulldozer,0,1.1,-4.2,9,2,.5,steel);
+  for(const side of [-1,1]){
+    box(bulldozer,side*4,1,0,1,.9,7,dark);
+  }
+  loc("bulldozer",17,1,17);
+
+  // Cement mixer truck.
+  const mixer=new THREE.Group();
+  mixer.position.set(38,0,22);
+  root.add(mixer);
+  box(mixer,0,1.5,0,5,2.5,9,blue);
+  box(mixer,0,3,2.7,4,1.8,3,glass);
+  const drum=cylinder(mixer,0,3,-2,2.1,2.1,5,white);
+  drum.rotation.x=Math.PI/2;
+  for(const side of [-1,1]){
+    for(const z of [-3,3]){
+      cylinder(mixer,side*2.6,1,z,.85,.85,.45,dark);
+    }
+  }
+  loc("cement_mixer_truck",38,2,22);
+
+  // Material storage: sand, bricks, steel rods and cement bags.
+  const sand=mat("#c9ad78");
+  sphere(root,33,1.1,-14,3,sand).scale.set(1.8,.5,1.2);
+  for(let i=0;i<5;i++){
+    for(let j=0;j<3;j++){
+      box(root,29+i*1.6,.7+j*.8,-25,1.5,.7,2,red);
+    }
+  }
+  for(let i=0;i<6;i++){
+    cylinder(root,-42,.6,-28+i*1.8,.16,.16,10,steel);
+  }
+  loc("building_material_storage",33,1,-14);
+  loc("brick_storage",33,2,-25);
+  loc("steel_storage",-42,1,-22);
+
+  // Concrete mixing and safety zone.
+  box(root,-10,.2,-38,18,.4,12,road);
+  cylinder(root,-10,2,-38,2.3,2.3,4,steel);
+  cylinder(root,-10,4.3,-38,2.5,2.5,.4,yellow);
+  box(root,-10,1,-32,8,2,2,orange);
+  loc("concrete_mixing_area",-10,2,-38);
+
+  // Bridge construction across a small channel.
+  box(root,0,1,45,65,1.5,8,concrete);
+  box(root,0,2,41,65,.5,.5,yellow);
+  box(root,0,2,49,65,.5,.5,yellow);
+  box(root,-20,-1,45,3,4,3,concrete);
+  box(root,0,-1,45,3,4,3,concrete);
+  box(root,20,-1,45,3,4,3,concrete);
+  loc("bridge_construction",0,2,45);
+
+  // Worker rest cabin and site office.
+  box(root,-43,2,15,9,4,8,blue);
+  box(root,-43,4.2,11,8,1.2,.2,glass);
+  box(root,-43,1,19,2,2,.2,dark);
+  loc("site_office",-43,2,15);
+  box(root,-44,.5,3,8,1,5,white);
+  box(root,-44,1.5,3,8,.3,5,blue);
+  loc("worker_rest_area",-44,1,3);
+
+  // Warning barriers and safety cones.
+  for(let i=0;i<12;i++){
+    const x=-15+i*2.5;
+    box(root,x,.8,27,1.5,1.5,.3,orange);
+    box(root,x,.8,26.8,1.2,.2,.1,white);
+  }
+  for(let i=0;i<8;i++){
+    const x=24+(i%4)*3;
+    const z=-35+Math.floor(i/4)*4;
+    cylinder(root,x,.7,z,.7,.12,1.4,yellow);
+  }
+  loc("safety_barriers",-2,1,27);
+
+  // Floodlights.
+  const lights=[];
+  for(const x of [-40,0,40]){
+    cylinder(root,x,7,-40,.15,.2,14,steel);
+    sphere(root,x,14.2,-40,.5,yellow);
+    lights.push(point(x,14,-40,0xffd98a,2.5,35));
+  }
+  root.userData.constructionFX={crane,boom,cable,hook,armGroup,drum,lights};
+  root.userData.sceneLocations=locations;
+}
+
+function updateConstructionWorld(root,dt,now){
+  const fx=root?.userData?.constructionFX;
+  if(!fx)return;
+  const t=now*.001;
+  fx.boom.rotation.y=Math.sin(t*.35)*.35;
+  fx.cable.position.y=-5-Math.sin(t*.8)*2;
+  fx.hook.position.y=-10-Math.sin(t*.8)*2;
+  fx.armGroup.rotation.x=Math.sin(t*.55)*.16;
+  fx.drum.rotation.z+=dt*.7;
+  fx.lights.forEach((l,i)=>{
+    l.intensity=2.2+Math.sin(t*1.5+i)*.35;
+  });
+}
+
+
+function buildMuseumWorld(root){
+  const mat=(c,r=.65,metal=0,e=null,p=0)=>new THREE.MeshStandardMaterial({
+    color:c,roughness:r,metalness:metal,
+    ...(e?{emissive:new THREE.Color(e),emissiveIntensity:p}:{})
+  });
+  const floor=mat("#c9c4b5"),wall=mat("#e8e3d8"),dark=mat("#27313c");
+  const blue=mat("#286a9c"),glass=mat("#7bd4eb",.18,.3,"#167ba0",.5);
+  const gold=mat("#d7ae60",.3,.55),white=mat("#f7f3e9");
+  const purple=mat("#59467d"),cyan=mat("#4de5ff",.2,0,"#12c9f5",2);
+  const green=mat("#58a66b"),red=mat("#c74747"),orange=mat("#ed8a36");
+  const steel=mat("#74838d",.3,.7);
+
+  const box=(parent,x,y,z,w,h,d,material)=>{
+    const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const sphere=(parent,x,y,z,r,material)=>{
+    const o=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const cylinder=(parent,x,y,z,r1,r2,height,material,segments=16)=>{
+    const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,height,segments),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const point=(x,y,z,color,power,range)=>{
+    const l=new THREE.PointLight(color,power,range,1.5);
+    l.position.set(x,y,z);root.add(l);return l;
+  };
+  const locations={};
+  const loc=(name,x,y,z)=>locations[name]={x,y,z};
+
+  // Museum campus and entrance.
+  box(root,0,-.8,0,100,1.3,85,mat("#879b7d"));
+  box(root,0,-.05,24,75,.2,10,dark);
+  box(root,0,.1,24,1,.08,9,gold);
+  box(root,0,5,-8,48,10,30,wall);
+  box(root,0,10.3,-8,50,.6,32,blue);
+  box(root,0,5,7,34,7,.35,glass);
+  box(root,0,9.2,7,22,.3,.5,gold);
+  box(root,0,1,8,12,2,.4,dark);
+  box(root,0,2,7.7,7,2,.2,glass);
+  loc("museum_entrance",0,2,8);
+
+  // Main reception and ticket hall.
+  box(root,0,.1,7,36,.2,18,floor);
+  box(root,-12,1.5,3,10,3,2,blue);
+  box(root,-12,3.2,3,8,.25,1.8,gold);
+  box(root,12,1.5,3,10,3,2,blue);
+  box(root,12,3.2,3,8,.25,1.8,gold);
+  for(let i=0;i<4;i++){
+    box(root,-4+i*2.5,1,12,1.5,2,.5,steel);
+    box(root,-4+i*2.5,2,12,1.2,.2,.4,cyan);
+  }
+  loc("ticket_counter",-12,1,3);
+  loc("museum_reception",12,1,3);
+
+  // Dinosaur and fossil exhibition hall.
+  box(root,-24,.2,-25,25,.4,23,floor);
+  box(root,-24,7,-36,25,14,.5,wall);
+  box(root,-24,7,-14,25,14,.5,wall);
+  box(root,-36,7,-25,.5,14,22,wall);
+  box(root,-12,7,-25,.5,14,22,wall);
+  box(root,-24,13,-25,25,.5,23,dark);
+  loc("dinosaur_gallery",-24,1,-25);
+
+  // Dinosaur skeleton: spine, ribs, tail, neck, skull and legs.
+  const bones=mat("#e6d6ad");
+  const dino=new THREE.Group();
+  dino.position.set(-24,2,-25);
+  root.add(dino);
+  const bone=(x,y,z,sx,sy,sz)=>{
+    const o=cylinder(dino,x,y,z,.25,.25,1,bones,10);
+    o.scale.set(sx,sy,sz);
+    return o;
+  };
+  box(dino,0,2,0,7,.55,1,bones);
+  for(let i=0;i<7;i++){
+    const rib=box(dino,-2.5+i*.8,2.2,0,.18,2.4,2.3,bones);
+    rib.rotation.x=.18;
+  }
+  for(let i=0;i<5;i++){
+    const tail=box(dino,4+i*.75,1.8,0,1.2,.35,.4,bones);
+    tail.rotation.z=-i*.08;
+  }
+  box(dino,-4,2.7,0,2,.45,.5,bones);
+  sphere(dino,-5.2,3,0,.8,bones);
+  box(dino,-5.8,2.8,.45,1,.25,.3,dark);
+  for(const x of [-2.5,2]){
+    for(const z of [-.6,.6]){
+      cylinder(dino,x,.8,z,.25,.25,2,bones);
+      cylinder(dino,x,.15,z,.5,.5,.25,bones);
+    }
+  }
+  bone(-3,2.2,0,.3,.3,1);
+  loc("dinosaur_skeleton",-24,3,-25);
+
+  // Fossil display cases and museum exhibits.
+  for(let i=0;i<4;i++){
+    const x=-33+i*6;
+    box(root,x,1.5,-34,4,2,.3,blue);
+    box(root,x,2.7,-34,4,.15,.3,gold);
+    box(root,x,2.5,-33.7,3.5,1.4,.12,glass);
+    cylinder(root,x,2.1,-33.4,.45,.45,.2,bones);
+  }
+  loc("fossil_display",-24,2,-34);
+
+  // Space and planetarium dome.
+  box(root,24,.1,-25,26,.3,25,dark);
+  const dome=new THREE.Mesh(
+    new THREE.SphereGeometry(11,24,16,0,Math.PI*2,0,Math.PI/2),
+    purple
+  );
+  dome.position.set(24,1,-25);
+  root.add(dome);
+  cylinder(root,24,.4,-25,11,11,.5,dark,32);
+  sphere(root,24,6,-25,1.5,mat("#e6d7a2",.3,0,"#f5cc62",1.2));
+  const planets=[];
+  const planetColors=["#5d9ee5","#e9a65c","#c66c9d","#62c5a2"];
+  for(let i=0;i<4;i++){
+    const orbit=new THREE.Group();
+    orbit.position.set(24,6,-25);
+    root.add(orbit);
+    const radius=3.5+i*1.4;
+    const planet=sphere(orbit,radius,0,0,.45+i*.12,mat(planetColors[i],.35,.1));
+    const ring=new THREE.Mesh(
+      new THREE.TorusGeometry(radius,.025,6,64),
+      cyan
+    );
+    ring.rotation.x=Math.PI/2;
+    orbit.add(ring);
+    planets.push({orbit,planet,phase:i*.8});
+  }
+  loc("planetarium",24,3,-25);
+  loc("solar_system_exhibit",24,6,-25);
+
+  // Science laboratory with experiment tables.
+  box(root,24,.2,10,27,.4,23,floor);
+  box(root,24,6,-1,27,12,.5,wall);
+  box(root,10,6,10,.5,12,23,wall);
+  box(root,38,6,10,.5,12,23,wall);
+  box(root,24,12,10,27,.5,23,dark);
+  for(let i=0;i<3;i++){
+    const x=14+i*10;
+    box(root,x,1.5,5,7,1,3,blue);
+    box(root,x,2.3,5,6,.3,2.5,white);
+    for(let j=0;j<3;j++){
+      cylinder(root,x-2+j*2,3,5,.35,.25,1.1,glass);
+      sphere(root,x-2+j*2,3.6,5,.25,cyan);
+    }
+  }
+  loc("science_laboratory",24,2,10);
+  loc("experiment_tables",24,2,5);
+
+  // Robot exhibition zone.
+  box(root,-2,.2,-25,17,.4,22,floor);
+  box(root,-2,1,-25,13,1,9,blue);
+  for(let i=0;i<3;i++){
+    const x=-7+i*5;
+    const robot=new THREE.Group();
+    robot.position.set(x,1.5,-25);
+    root.add(robot);
+    box(robot,0,1.5,0,1.5,1.7,1,steel);
+    box(robot,0,2.8,0,1.3,1.1,1.1,white);
+    sphere(robot,-.32,2.9,.57,.16,cyan);
+    sphere(robot,.32,2.9,.57,.16,cyan);
+    box(robot,0,2.2,.6,.45,.15,.1,red);
+    for(const side of [-1,1]){
+      box(robot,side*1.1,1.5,0,.35,1.3,.4,steel);
+      box(robot,side*.45,.3,0,.35,1,.4,dark);
+    }
+  }
+  loc("robot_exhibition",-2,2,-25);
+
+  // History and ancient civilization gallery.
+  box(root,-24,.2,12,23,.4,18,floor);
+  for(let i=0;i<4;i++){
+    const x=-32+i*5;
+    box(root,x,2,5,3.5,3,.5,blue);
+    box(root,x,3.7,5,3,.2,.4,gold);
+    cylinder(root,x,1.2,4.6,.6,.6,.3,bones);
+  }
+  box(root,-24,4,20,22,8,.4,wall);
+  loc("history_gallery",-24,2,12);
+  loc("ancient_artifacts",-24,2,5);
+
+  // Interactive energy and physics exhibits.
+  box(root,0,.2,-25,18,.4,20,floor);
+  for(let i=0;i<3;i++){
+    const x=-6+i*6;
+    cylinder(root,x,2,-25,1.4,1.4,3,steel);
+    sphere(root,x,4,-25,.9,i===0?red:i===1?green:cyan);
+    cylinder(root,x,4.9,-25,.12,.12,1.3,gold);
+  }
+  loc("physics_exhibition",0,2,-25);
+
+  // Gift shop and cafe corner.
+  box(root,40,.2,8,12,.4,15,floor);
+  box(root,40,2,1,11,4,.4,blue);
+  box(root,40,4.2,1,10,.3,.3,gold);
+  box(root,40,1,10,8,1,3,white);
+  loc("museum_gift_shop",40,2,8);
+  loc("museum_cafe",40,1,13);
+
+  // Exhibition spotlights and accent lights.
+  const lights=[];
+  for(const p of [
+    [-24,11,-25,0xffd58a],
+    [24,10,-25,0x7e9bff],
+    [24,10,10,0x52e5ff],
+    [-2,8,-25,0x6ceaff],
+    [-24,8,12,0xffd18b],
+    [0,8,-25,0x70dfff]
+  ]){
+    lights.push(point(p[0],p[1],p[2],p[3],2.8,28));
+  }
+  root.userData.museumFX={planets,lights,dome};
+  root.userData.sceneLocations=locations;
+}
+
+function updateMuseumWorld(root,dt,now){
+  const fx=root?.userData?.museumFX;
+  if(!fx)return;
+  const t=now*.001;
+  fx.planets.forEach(p=>{
+    p.orbit.rotation.y=t*.35+p.phase;
+    p.planet.position.y=Math.sin(t*.8+p.phase)*.35;
+  });
+  fx.lights.forEach((l,i)=>{
+    l.intensity=2.5+Math.sin(t*1.3+i*.8)*.35;
+  });
+}
+
+
+function buildSportsWorld(root){
+  const mat=(c,r=.7,metal=0,e=null,p=0)=>new THREE.MeshStandardMaterial({
+    color:c,roughness:r,metalness:metal,
+    ...(e?{emissive:new THREE.Color(e),emissiveIntensity:p}:{})
+  });
+  const green=mat("#398d4d"),darkGreen=mat("#23663b");
+  const grass=mat("#70b85a"),white=mat("#f5f3e8");
+  const red=mat("#c44c43"),blue=mat("#28699c");
+  const navy=mat("#23374d"),gold=mat("#e6bd58");
+  const concrete=mat("#a9b1b5"),steel=mat("#657783",.35,.65);
+  const glass=mat("#72c9e5",.2,.25);
+  const orange=mat("#ed8b35"),black=mat("#242a30");
+  const wood=mat("#a36b40"),purple=mat("#7351a1");
+  const locations={};
+  const box=(parent,x,y,z,w,h,d,material)=>{
+    const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const sphere=(parent,x,y,z,r,material)=>{
+    const o=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const cylinder=(parent,x,y,z,r1,r2,height,material,segments=16)=>{
+    const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,height,segments),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const light=(x,y,z,color,power,range)=>{
+    const l=new THREE.PointLight(color,power,range);
+    l.position.set(x,y,z);root.add(l);return l;
+  };
+  const loc=(name,x,y,z)=>locations[name]={x,y,z};
+
+  // Stadium campus and central cricket/football field.
+  box(root,0,-.7,0,105,1.2,92,mat("#7d9b72"));
+  box(root,0,-.02,-3,58,.25,48,green);
+  box(root,0,.12,-3,48,.04,32,white);
+  box(root,0,.16,-3,47,.035,31,green);
+  box(root,0,.2,-3,.12,.05,31,white);
+  box(root,0,.2,-18,48,.05,.12,white);
+  box(root,0,.2,12,48,.05,.12,white);
+  box(root,-24,.2,-3,.12,.05,30,white);
+  box(root,24,.2,-3,.12,.05,30,white);
+  box(root,0,.2,-3,9,.05,.12,white);
+
+  // Football goals.
+  for(const x of [-23,23]){
+    box(root,x,.9,-3,.3,1.8,5,white);
+    box(root,x+(x<0?-.8:.8),.9,-3,1.6,.12,.12,white);
+    box(root,x,.9,-5.5,.12,1.8,.12,white);
+  }
+
+  // Cricket pitch, wickets and practice crease.
+  box(root,0,.28,-3,3,.08,17,mat("#c9ad82"));
+  for(const z of [-10,4]){
+    for(let i=-1;i<=1;i++){
+      cylinder(root,i*.35,.65,z,.07,.07,.75,white,8);
+    }
+    box(root,0,.95,z,1,.08,.08,gold);
+  }
+  loc("cricket_pitch",0,1,-3);
+  loc("football_ground",0,1,-3);
+  loc("center_circle",0,1,-3);
+
+  // Spectator stands on all four sides, with tiered seating.
+  for(const side of [-1,1]){
+    for(let row=0;row<5;row++){
+      const z=side*(20+row*2.2)-3;
+      box(root,0,1+row*.75,z,66,.65,2, row%2?blue:navy);
+      box(root,0,1.38+row*.75,z,66,.08,1.8,gold);
+    }
+    box(root,0,5.5,side*31-3,68,.5,1.2,concrete);
+  }
+  for(const side of [-1,1]){
+    for(let row=0;row<5;row++){
+      const x=side*(30+row*2.2);
+      box(root,x,1+row*.75,-3,2,.65,44,row%2?blue:navy);
+      box(root,x,1.38+row*.75,-3,1.8,.08,44,gold);
+    }
+  }
+  loc("main_grandstand",0,5,28);
+  loc("north_stand",0,4,-34);
+  loc("south_stand",0,4,28);
+
+  // Crowd seats represented by colorful spectator heads.
+  const crowdColors=[red,blue,gold,white,purple,green];
+  for(let row=0;row<4;row++){
+    for(let i=0;i<24;i++){
+      const x=-29+i*2.5;
+      for(const side of [-1,1]){
+        sphere(root,x,1.8+row*.75,side*(21+row*2.2)-3,.22,crowdColors[(i+row)%crowdColors.length]);
+      }
+    }
+  }
+
+  // VIP gallery and commentary box.
+  box(root,0,8,-34,20,5,5,glass);
+  box(root,0,10.7,-34,22,.3,6,gold);
+  box(root,-5,7.8,-31.3,2,.5,.2,navy);
+  box(root,5,7.8,-31.3,2,.5,.2,navy);
+  box(root,0,12,-37,14,1,.4,blue);
+  loc("vip_gallery",0,9,-34);
+  loc("commentary_box",0,10,-34);
+
+  // Large electronic scoreboard.
+  const board=box(root,0,12,34,18,7,.8,black);
+  box(root,0,12,33.5,16,5.5,.15,navy);
+  box(root,0,14,33.35,7,.45,.1,green);
+  box(root,-5,11,33.35,3,.3,.1,gold);
+  box(root,5,11,33.35,3,.3,.1,orange);
+  loc("scoreboard",0,12,34);
+
+  // Floodlight towers.
+  const floodlights=[];
+  for(const x of [-37,37]){
+    for(const z of [-27,25]){
+      cylinder(root,x,9,z,.45,.7,18,steel);
+      box(root,x,18,z,4,.6,1.2,white);
+      for(let i=0;i<4;i++){
+        const l=light(x-1.5+i,17.7,z,0xffedbd,2.4,35);
+        floodlights.push(l);
+      }
+    }
+  }
+  loc("stadium_floodlights",-37,18,-27);
+
+  // Player changing rooms and training facilities.
+  box(root,-42,3,8,15,6,23,concrete);
+  box(root,-42,6.2,8,16,.4,24,blue);
+  box(root,-42,2,19,10,3,.3,navy);
+  box(root,-42,4,19,8,.2,.2,gold);
+  box(root,-42,1,-2,12,2,8,wood);
+  for(let i=0;i<4;i++){
+    box(root,-47+i*3,2,3,2,3,.2,glass);
+  }
+  loc("player_dressing_room",-42,2,8);
+  loc("team_changing_room",-42,2,18);
+  loc("players_lounge",-42,2,-2);
+
+  // Practice nets and training pitch.
+  box(root,0,.1,43,30,.3,15,green);
+  for(const x of [-14,14]){
+    for(const z of [37,49]){
+      cylinder(root,x,3,z,.08,.08,6,steel);
+    }
+  }
+  for(const x of [-9,0,9]){
+    box(root,x,3,43,.12,6,.12,steel);
+    box(root,x,5,43,.12,.12,12,steel);
+  }
+  loc("cricket_practice_nets",0,2,43);
+  loc("training_ground",0,1,43);
+
+  // Indoor sports arena building.
+  box(root,38,.1,8,34,.4,46,concrete);
+  box(root,38,8,8,34,15,46,navy);
+  box(root,38,16,8,36,.5,48,gold);
+  box(root,38,8,-15,30,13,.3,glass);
+  box(root,38,8,31,30,13,.3,glass);
+  box(root,21,8,8,.3,13,44,blue);
+  box(root,55,8,8,.3,13,44,blue);
+  loc("indoor_arena_entrance",38,2,31);
+
+  // Basketball court.
+  box(root,38,.38,8,27,.15,38,mat("#b97848"));
+  box(root,38,.48,8,23,.04,34,white);
+  box(root,38,.51,8,.12,.04,34,white);
+  box(root,38,.51,-9,23,.04,.12,white);
+  box(root,38,.51,25,23,.04,.12,white);
+  for(const x of [27,49]){
+    box(root,x,4,-9,.15,7,.15,steel);
+    box(root,x,7,-9,3,2,.2,glass);
+    cylinder(root,x,6,-8,.65,.65,.1,orange);
+  }
+  loc("basketball_court",38,1,8);
+
+  // Badminton courts.
+  for(let court=0;court<2;court++){
+    const z= -3+court*15;
+    box(root,38,.65,z,22,.04,10,white);
+    box(root,38,.68,z,18,.04,8,blue);
+    box(root,38,.72,z,18,.04,.1,white);
+    box(root,38,.72,z, .1,.04,8,white);
+    cylinder(root,38,.9,z,.08,.08,2,steel);
+  }
+  loc("badminton_courts",38,1,-3);
+
+  // Wrestling and martial arts mat.
+  box(root,38,.8,23,16,.15,9,purple);
+  cylinder(root,38,.92,23,3.5,3.5,.08,gold,32);
+  loc("wrestling_arena",38,1,23);
+
+  // Indoor audience seats and equipment storage.
+  for(let i=0;i<4;i++){
+    box(root,20+i*2,1+i*.65,-14,1.5,.6,8,i%2?blue:navy);
+    box(root,56-i*2,1+i*.65,-14,1.5,.6,8,i%2?blue:navy);
+  }
+  box(root,56,2,27,5,4,7,wood);
+  loc("sports_equipment_room",56,2,27);
+
+  // Outdoor running track and warm-up zone.
+  for(const z of [-30,-27,24,27]){
+    box(root,0,.18,z,76,.1,.45,red);
+  }
+  for(const x of [-37,-34,34,37]){
+    box(root,x,.18,-3,.45,.1,54,red);
+  }
+  loc("running_track",0,1,27);
+
+  // Entrance, ticket booths, parking and landscaping.
+  box(root,0,2,49,20,4,1,blue);
+  box(root,0,4.2,49,16,.25,.6,gold);
+  for(const x of [-10,10]){
+    box(root,x,1,45,4,2,2,white);
+    box(root,x,2.2,45,3,.2,1.5,glass);
+  }
+  loc("stadium_main_gate",0,2,49);
+  loc("ticket_booth",-10,2,45);
+
+  for(const x of [-48,-42,42,48]){
+    for(const z of [-25,35]){
+      cylinder(root,x,1,z,.7,.9,2,wood);
+      sphere(root,x,2.5,z,1.8,green);
+    }
+  }
+
+  // Animated practice ball.
+  const ball=sphere(root,-8,1.5,43,.45,orange);
+  const ballShadow=sphere(root,-8,.25,43,.4,black);
+  ballShadow.scale.set(1,.08,1);
+
+  const lights=[];
+  for(const p of [[0,9,-3],[38,13,8],[0,10,34],[-42,8,8]]){
+    lights.push(light(p[0],p[1],p[2],0xffd99b,1.8,35));
+  }
+
+  root.userData.sportsFX={ball,ballShadow,floodlights,lights,board};
+  root.userData.sceneLocations=locations;
+}
+
+function updateSportsWorld(root,dt,now){
+  const fx=root?.userData?.sportsFX;
+  if(!fx)return;
+  const t=now*.001;
+  fx.ball.position.x=-8+Math.sin(t*1.4)*5;
+  fx.ball.position.y=1.5+Math.abs(Math.sin(t*2.2))*2.2;
+  fx.ball.position.z=43+Math.cos(t*1.4)*2;
+  fx.ball.rotation.z+=dt*5;
+  fx.ballShadow.position.x=fx.ball.position.x;
+  fx.ballShadow.position.z=fx.ball.position.z;
+  fx.ballShadow.scale.setScalar(1-fx.ball.position.y*.08);
+  fx.floodlights.forEach((l,i)=>l.intensity=2.4+Math.sin(t+i)*.2);
+  fx.lights.forEach((l,i)=>l.intensity=1.8+Math.sin(t*1.2+i)*.2);
+}
+
+
+function buildTransportWorld(root){
+  const mat=(c,r=.7,metal=0,e=null,p=0)=>new THREE.MeshStandardMaterial({
+    color:c,roughness:r,metalness:metal,
+    ...(e?{emissive:new THREE.Color(e),emissiveIntensity:p}:{})
+  });
+  const concrete=mat("#aeb7bd"),road=mat("#353d45");
+  const white=mat("#f4f1e7"),yellow=mat("#f2c84b");
+  const blue=mat("#27699a"),glass=mat("#70c8e5",.2,.2);
+  const red=mat("#c84942"),green=mat("#39875a");
+  const dark=mat("#253746"),black=mat("#22272d");
+  const silver=mat("#9caab2",.3,.65),orange=mat("#ed913b");
+  const locations={};
+  const vehicles=[],lights=[];
+  const box=(parent,x,y,z,w,h,d,material)=>{
+    const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const sphere=(parent,x,y,z,r,material)=>{
+    const o=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const cylinder=(parent,x,y,z,r1,r2,height,material,segments=16)=>{
+    const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,height,segments),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const loc=(name,x,y,z)=>locations[name]={x,y,z};
+  const lamp=(x,y,z)=>{
+    cylinder(root,x,4,z,.12,.18,8,silver);
+    box(root,x,8,z,.8,.3,.8,yellow);
+    const l=new THREE.PointLight(0xffe2a6,1.3,18);
+    l.position.set(x,7.5,z);root.add(l);lights.push(l);
+  };
+
+  // Transport campus, ground and connecting road network.
+  box(root,0,-.8,0,115,1.3,100,mat("#81977a"));
+  box(root,0,-.05,0,110,.2,90,concrete);
+  box(root,0,.02,0,110,.08,14,road);
+  box(root,0,.04,-25,110,.08,12,road);
+  box(root,0,.04,25,110,.08,12,road);
+  box(root,-30,.04,0,12,.08,90,road);
+  box(root,30,.04,0,12,.08,90,road);
+
+  for(let x=-50;x<=50;x+=5){
+    box(root,x,.1,0,2,.03,.15,yellow);
+    box(root,x,.1,-25,2,.03,.15,yellow);
+    box(root,x,.1,25,2,.03,.15,yellow);
+  }
+  for(let z=-40;z<=40;z+=5){
+    box(root,-30,.1,z,.15,.03,2,yellow);
+    box(root,30,.1,z,.15,.03,2,yellow);
+  }
+  loc("main_transport_road",0,1,0);
+
+  // Main intercity bus terminal building.
+  box(root,-28,3,-28,42,6,22,concrete);
+  box(root,-28,6.3,-28,44,.5,24,blue);
+  box(root,-28,4,-16.7,36,3,.3,glass);
+  box(root,-28,7,-16.5,30,.35,.5,yellow);
+  box(root,-28,1,-16,12,2,.5,dark);
+  loc("intercity_terminal",-28,2,-28);
+  loc("terminal_entrance",-28,2,-16);
+
+  // Ticket counters and passenger waiting hall.
+  for(let i=0;i<5;i++){
+    const x=-44+i*7;
+    box(root,x,1.5,-30,5,3,1.5,blue);
+    box(root,x,3.1,-30,4.5,.15,1.3,yellow);
+    box(root,x,2.3,-29.1,3.5,.8,.12,glass);
+  }
+  loc("bus_ticket_counters",-30,2,-30);
+
+  for(let i=0;i<5;i++){
+    const x=-43+i*7;
+    box(root,x,1,-23,4,.3,1.2,blue);
+    for(const dx of [-1.5,1.5]){
+      box(root,x+dx,.5,-23,.15,1,.15,silver);
+    }
+  }
+  loc("passenger_waiting_lounge",-28,1,-23);
+
+  // Covered bus boarding platforms.
+  for(let i=0;i<4;i++){
+    const z=-7+i*5;
+    box(root,-28,5,z,42,.3,4,blue);
+    for(let x=-47;x<=-9;x+=9){
+      cylinder(root,x,2,z,.12,.12,6,silver);
+    }
+    box(root,-28,2,z,42,.15,2,white);
+  }
+  loc("bus_platform_one",-28,1,-7);
+  loc("bus_platform_two",-28,1,-2);
+  loc("bus_platform_three",-28,1,3);
+  loc("bus_platform_four",-28,1,8);
+
+  // Bus builder with body, windows, doors and wheels.
+  function makeBus(x,z,color,kind="intercity"){
+    const g=new THREE.Group();
+    g.position.set(x,0,z);
+    root.add(g);
+    const length=kind==="city"?10:12;
+    box(g,0,2,0,4,3,length,color);
+    box(g,0,3.65,0,3.8,.4,length-.5,white);
+    for(let side of [-1,1]){
+      for(let i=0;i<5;i++){
+        box(g,side*2,2.9,-4.5+i*2.2,.08,1.2,1.7,glass);
+      }
+    }
+    box(g,0,3.8,length*.5-.2,2,.3,.2,white);
+    box(g,0,1.7,length*.5+.04,1.2,2,.12,glass);
+    for(let side of [-1,1]){
+      for(let zWheel of [-length*.34,length*.34]){
+        cylinder(g,side*2.05,.7,zWheel,.7,.7,.35,black,16).rotation.z=Math.PI/2;
+      }
+    }
+    box(g,0,1.1,-length*.15,1,.15,.4,yellow);
+    vehicles.push({group:g,baseX:x,baseZ:z,phase:vehicles.length*.8,kind});
+    return g;
+  }
+  makeBus(-44,12,red);
+  makeBus(-29,12,blue);
+  makeBus(-14,12,green);
+  loc("intercity_bus_bay",-29,1,12);
+
+  // Separate city bus depot.
+  box(root,30,3,-29,34,6,20,concrete);
+  box(root,30,6.3,-29,36,.4,20,red);
+  box(root,30,3,-18.8,30,3,.25,glass);
+  for(let i=0;i<3;i++){
+    makeBus(19+i*11,-33, i===0?red:i===1?yellow:blue,"city");
+  }
+  loc("city_bus_depot",30,2,-29);
+  loc("city_bus_parking",30,1,-17);
+
+  // Taxi stand with small cars.
+  function makeCar(x,z,color){
+    const g=new THREE.Group();
+    g.position.set(x,0,z);root.add(g);
+    box(g,0,1,0,3.2,1.1,5,color);
+    box(g,0,1.8,-.2,2.5,.8,2.5,glass);
+    for(const side of [-1,1]){
+      for(const zz of [-1.6,1.6]){
+        cylinder(g,side*1.65,.55,zz,.5,.5,.25,black).rotation.z=Math.PI/2;
+      }
+    }
+    vehicles.push({group:g,baseX:x,baseZ:z,phase:vehicles.length*.7,kind:"taxi"});
+    return g;
+  }
+  box(root,30,.15,2,26,.25,14,road);
+  for(let i=0;i<4;i++){
+    makeCar(20+i*7,2,i%2?white:yellow);
+  }
+  loc("taxi_stand",30,1,2);
+
+  // Auto-rickshaw waiting zone.
+  function makeAuto(x,z){
+    const g=new THREE.Group();
+    g.position.set(x,0,z);root.add(g);
+    box(g,0,1,0,2.4,1.4,3,green);
+    box(g,0,2,0,2.1,.8,2.5,black);
+    box(g,0,1.8,1.4,1.5,.8,.1,glass);
+    for(const side of [-1,1]){
+      cylinder(g,side*1.2,.45,-.8,.45,.45,.2,black).rotation.z=Math.PI/2;
+    }
+    vehicles.push({group:g,baseX:x,baseZ:z,phase:vehicles.length*.9,kind:"auto"});
+  }
+  for(let i=0;i<4;i++)makeAuto(43,8+i*4);
+  loc("auto_rickshaw_stand",43,1,12);
+
+  // Multilevel parking building.
+  box(root,46,5,30,23,10,25,concrete);
+  box(root,46,10.2,30,24,.4,26,blue);
+  for(let floor=0;floor<3;floor++){
+    box(root,46,1.5+floor*3.1,17.3,21,2.2,.3,glass);
+    box(root,46,1+floor*3.1,30,20,.15,20,road);
+  }
+  for(let i=0;i<4;i++){
+    makeCar(38+(i%2)*14,22+Math.floor(i/2)*7,i%2?red:white);
+  }
+  loc("multilevel_parking",46,3,30);
+  loc("parking_entry",34,1,30);
+
+  // Food court and passenger amenities.
+  box(root,-5,3,34,27,6,17,white);
+  box(root,-5,6.2,34,29,.4,blue);
+  box(root,-5,3,25.2,23,3,.3,glass);
+  for(let i=0;i<4;i++){
+    const x=-15+i*7;
+    box(root,x,1.5,30,5,3,1.2,orange);
+    box(root,x,3.1,30,4.5,.15,1,yellow);
+  }
+  loc("food_court",-5,2,34);
+  loc("public_restrooms",10,1,34);
+
+  // Passenger information and departure boards.
+  box(root,-28,9,-18,15,3,.4,black);
+  box(root,-28,9,-17.7,13,2,.12,blue);
+  for(let i=0;i<4;i++){
+    box(root,-32+i*3,9,-17.5,1.8,.3,.1,yellow);
+  }
+  loc("departure_information_board",-28,9,-18);
+
+  // Staff office and control room.
+  box(root,5,3,-30,17,6,14,concrete);
+  box(root,5,6.2,-30,18,.4,red);
+  box(root,5,3,-22.8,12,3,.2,glass);
+  box(root,5,2,-30,8,1,4,blue);
+  loc("transport_control_room",5,2,-30);
+  loc("staff_office",5,2,-25);
+
+  // Pedestrian bridge between terminals.
+  box(root,0,9,-4,8,.5,43,blue);
+  for(let z=-24;z<=16;z+=8){
+    cylinder(root,-3.5,6,z,.12,.12,6,silver);
+    cylinder(root,3.5,6,z,.12,.12,6,silver);
+  }
+  box(root,0,9.5,-4,8,.2,43,yellow);
+  loc("pedestrian_overbridge",0,9,-4);
+
+  // Entrance gate and street lamps.
+  box(root,0,3,45,32,6,1,blue);
+  box(root,0,6.2,45,28,.3,1.5,yellow);
+  loc("transport_hub_main_gate",0,2,45);
+
+  for(const x of [-48,-36,-24,-12,0,12,24,36,48]){
+    lamp(x,0,-43);
+    lamp(x,0,43);
+  }
+
+  // Animated bus movement and terminal display lights.
+  const displayLights=[];
+  for(const x of [-34,-28,-22]){
+    const l=new THREE.PointLight(0x65dfff,1.5,18);
+    l.position.set(x,7,-18);root.add(l);displayLights.push(l);
+  }
+  root.userData.transportFX={vehicles,lights,displayLights};
+  root.userData.sceneLocations=locations;
+}
+
+function updateTransportWorld(root,dt,now){
+  const fx=root?.userData?.transportFX;
+  if(!fx)return;
+  const t=now*.001;
+  fx.vehicles.forEach(v=>{
+    if(v.kind==="intercity"||v.kind==="city"){
+      v.group.position.x=v.baseX+Math.sin(t*.22+v.phase)*.8;
+    }else if(v.kind==="taxi"||v.kind==="auto"){
+      v.group.position.z=v.baseZ+Math.sin(t*.5+v.phase)*.35;
+    }
+  });
+  fx.lights.forEach((l,i)=>l.intensity=1.2+Math.sin(t+i)*.15);
+  fx.displayLights.forEach((l,i)=>l.intensity=1.5+Math.sin(t*1.5+i)*.6);
+}
+
+
+function buildShoppingStreetWorld(root){
+  const mat=(c,r=.72,metal=0,e=null,p=0)=>new THREE.MeshStandardMaterial({
+    color:c,roughness:r,metalness:metal,
+    ...(e?{emissive:new THREE.Color(e),emissiveIntensity:p}:{})
+  });
+  const road=mat("#343b43"),concrete=mat("#b9b9ad");
+  const cream=mat("#e9d9bd"),white=mat("#f4f0e6");
+  const blue=mat("#3478a6"),red=mat("#bd4c43");
+  const green=mat("#428354"),yellow=mat("#e5b94f");
+  const glass=mat("#75c8df",.2,.2),dark=mat("#293744");
+  const wood=mat("#93623e"),orange=mat("#e68b3b");
+  const steel=mat("#7b8990",.3,.65);
+  const locations={},traffic=[],lights=[];
+  const box=(parent,x,y,z,w,h,d,material)=>{
+    const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const sphere=(parent,x,y,z,r,material)=>{
+    const o=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const cylinder=(parent,x,y,z,r1,r2,height,material,segments=16)=>{
+    const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,height,segments),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const loc=(name,x,y,z)=>locations[name]={x,y,z};
+  const lamp=(x,z)=>{
+    cylinder(root,x,3,z,.12,.16,6,steel);
+    box(root,x,6,z,.7,.25,.7,yellow);
+    const l=new THREE.PointLight(0xffe3ae,1,15);
+    l.position.set(x,5.8,z);root.add(l);lights.push(l);
+  };
+
+  // Neighborhood foundation and road network.
+  box(root,0,-.7,0,100,1.2,90,mat("#829779"));
+  box(root,0,-.05,0,100,.2,85,concrete);
+  box(root,0,.05,0,13,.08,85,road);
+  box(root,0,.06,0,3,.03,85,yellow);
+  box(root,-31,.05,0,15,.08,85,road);
+  box(root,31,.05,0,15,.08,85,road);
+  box(root,0,.05,-31,100,.08,12,road);
+  box(root,0,.05,31,100,.08,12,road);
+
+  for(let z=-39;z<=39;z+=5){
+    box(root,-31,.1,z,.15,.03,2,yellow);
+    box(root,31,.1,z,.15,.03,2,yellow);
+  }
+  loc("main_market_road",0,1,0);
+
+  // Reusable detailed multi-storey shop.
+  function shop(x,z,name,color,width=9){
+    const g=new THREE.Group();
+    g.position.set(x,0,z);root.add(g);
+    box(g,0,3,0,width,6,10,cream);
+    box(g,0,6.2,0,width+.4,.4,10.4,color);
+    box(g,0,2.2,5.05,width*.75,3,.2,glass);
+    box(g,0,4.5,5.2,width*.9,.55,.4,color);
+    box(g,0,1,5.2,width*.8,.3,.4,dark);
+    box(g,0,5.2,-5.05,width,.3,.3,white);
+    for(let i=0;i<3;i++){
+      box(g,-width*.3+i*width*.3,3.2,5.18,1.2,1.5,.08,white);
+    }
+    loc(name,x,1,z+5);
+    return g;
+  }
+
+  // Shopping street shops on both sides.
+  shop(-24,-20,"grocery_store",green,10);
+  shop(-24,-7,"medical_store",white,10);
+  shop(-24,7,"vegetable_shop",orange,10);
+  shop(-24,20,"clothing_shop",red,10);
+  shop(24,-20,"mobile_shop",blue,10);
+  const purple=mat("#75569a");
+  shop(24,-7,"salon",purple,10);
+  shop(24,7,"bank",dark,10);
+  shop(24,20,"post_office",red,10);
+
+  // Shop interiors: shelves, counters and product displays.
+  for(const x of [-24,24]){
+    for(const z of [-20,-7,7,20]){
+      box(root,x,1.2,z-1,6,1.8,.6,wood);
+      for(let i=0;i<3;i++){
+        box(root,x-2+i*2,2,z-2,.6,1,.5, i%2?yellow:green);
+      }
+    }
+  }
+  loc("shopping_street",-24,1,0);
+
+  // Apartment builder with balconies, windows and rooftop tanks.
+  function apartment(x,z,color,floors=4){
+    const g=new THREE.Group();
+    g.position.set(x,0,z);root.add(g);
+    const height=floors*3.2;
+    box(g,0,height/2,0,15,height,13,color);
+    box(g,0,height+.25,0,15.5,.5,13.5,blue);
+    for(let f=0;f<floors;f++){
+      const y=1.5+f*3.2;
+      for(const side of [-1,1]){
+        for(let i=0;i<3;i++){
+          const xx=side*(2.5+i*1.5);
+          box(g,xx,y,6.65,.12,1.5,.1,glass);
+        }
+      }
+      box(g,0,y,6.9,10,.25,.5,steel);
+      for(let i=0;i<4;i++){
+        box(g,-5+i*3.3,y,-6.65,1.6,1.5,.1,glass);
+      }
+    }
+    box(g,0,1,6.8,3,2,.25,dark);
+    cylinder(g,-5,height+1,0,1.1,1.1,1.8,steel);
+    loc("apartment_"+x+"_"+z,x,2,z);
+    return g;
+  }
+  apartment(-42,-22,cream,4);
+  apartment(-42,17,mat("#d9b3a0"),3);
+  apartment(42,-22,mat("#c5d6dc"),4);
+  apartment(42,17,mat("#d7c69d"),3);
+  loc("residential_colony",42,2,17);
+
+  // Bank ATM kiosk.
+  box(root,0,3,-21,10,6,8,blue);
+  box(root,0,2,-16.8,4,3,.2,glass);
+  box(root,-2,1.5,-16.6,1.2,2,.3,dark);
+  box(root,2,1.5,-16.6,1.2,2,.3,dark);
+  loc("atm_center",0,1,-17);
+
+  // Community hall.
+  box(root,0,4,19,19,8,14,white);
+  box(root,0,8.2,19,20,.5,15,red);
+  box(root,0,2,26.2,9,4,.25,glass);
+  box(root,0,1.5,11.5,12,3,.3,blue);
+  loc("community_hall",0,2,19);
+
+  // Community playground with slide and swings.
+  box(root,-3,.1,40,25,.3,15,green);
+  box(root,-3,.35,40,7,.1,6,orange);
+  for(const x of [-10,4]){
+    cylinder(root,x,2,37,.12,.12,4,steel);
+    cylinder(root,x,2,43,.12,.12,4,steel);
+    box(root,x,4,40,14,.15,.15,steel);
+  }
+  for(let i=0;i<3;i++){
+    cylinder(root,-10+i*7,1.5,40,.08,.08,2,red);
+    box(root,-10+i*7,.7,40,.9,.15,.6,yellow);
+  }
+  box(root,8,1,40,2,2,5,blue);
+  box(root,10,1,40,3,.15,5,orange);
+  loc("children_playground",-3,1,40);
+  loc("swings_and_slide",0,1,40);
+
+  // Small neighborhood park and garden.
+  box(root,35,.1,0,18,.3,17,green);
+  cylinder(root,35,.4,0,3,3,.3,glass,24);
+  for(const x of [29,41]){
+    for(const z of [-5,5]){
+      cylinder(root,x,1,z,.45,.6,2,wood);
+      sphere(root,x,3,z,2,green);
+    }
+  }
+  box(root,35,1,8,7,.5,1,wood);
+  loc("neighborhood_park",35,1,0);
+
+  // Grocery and vegetable stalls outside shops.
+  for(let i=0;i<4;i++){
+    const x=-34+i*6;
+    box(root,x,1,12,4,1.8,2,wood);
+    box(root,x,2.2,12,4,.15,2,orange);
+    for(let j=0;j<3;j++){
+      sphere(root,x-1+j,2,12,.3,j%2?green:red);
+    }
+  }
+  loc("street_vendor_stalls",-25,1,12);
+
+  // Street benches, trees, planters and lights.
+  for(let i=0;i<6;i++){
+    const z=-34+i*13;
+    for(const x of [-40,40]){
+      cylinder(root,x,1,z,.45,.55,2,wood);
+      sphere(root,x,3,z,2,green);
+      box(root,x,1,z+3,3,.5,1,wood);
+      lamp(x,z-3);
+    }
+  }
+
+  // Moving neighborhood cars.
+  function car(x,z,color){
+    const g=new THREE.Group();
+    g.position.set(x,0,z);root.add(g);
+    box(g,0,.9,0,2.8,1,4.8,color);
+    box(g,0,1.7,-.2,2.3,.7,2.3,glass);
+    for(const side of [-1,1]){
+      for(const zz of [-1.4,1.4]){
+        cylinder(g,side*1.45,.5,zz,.42,.42,.2,black).rotation.z=Math.PI/2;
+      }
+    }
+    traffic.push({group:g,x,z,phase:traffic.length*.8});
+  }
+  const black=mat("#22272d");
+  car(-4,0,red);
+  car(4,8,blue);
+  car(-4,-34,yellow);
+  loc("colony_street_traffic",0,1,0);
+
+  // Small bus stop and covered waiting bench.
+  box(root,12,2,-39,9,4,.5,blue);
+  box(root,12,4.2,-39,10,.3,4,yellow);
+  box(root,12,1,-37,6,.3,1,wood);
+  loc("colony_bus_stop",12,1,-39);
+
+  // Lights for the street and shops.
+  for(const p of [[-24,5,-15],[24,5,0],[0,5,-20],[0,5,19]]){
+    const l=new THREE.PointLight(0xffdfa0,1.5,22);
+    l.position.set(p[0],p[1],p[2]);root.add(l);lights.push(l);
+  }
+
+  root.userData.shoppingStreetFX={traffic,lights};
+  root.userData.sceneLocations=locations;
+}
+
+function updateShoppingStreetWorld(root,dt,now){
+  const fx=root?.userData?.shoppingStreetFX;
+  if(!fx)return;
+  const t=now*.001;
+  fx.traffic.forEach((v,i)=>{
+    v.group.position.x=v.x+Math.sin(t*.35+v.phase)*2.5;
+    v.group.rotation.y=Math.sin(t*.35+v.phase)*.025;
+  });
+  fx.lights.forEach((l,i)=>l.intensity=1.5+Math.sin(t*1.5+i)*.3);
+}
+
+
+function buildRailwayCrossingWorld(root){
+  const mat=(c,r=.75,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:metal});
+  const ground=mat("#819477"),road=mat("#343a40"),concrete=mat("#b8b5aa");
+  const white=mat("#eee9df"),red=mat("#c84336"),yellow=mat("#edbd43");
+  const blue=mat("#3679a9"),green=mat("#398052"),dark=mat("#26333c");
+  const steel=mat("#69777e",.35,.7),glass=mat("#79c5dc",.2,.2);
+  const wood=mat("#91633f"),orange=mat("#df873c");
+  const black=mat("#202326");
+  const fx={train:null,gates:[],signals:[],lights:[],vehicles:[]};
+  const locations={};
+
+  function box(parent,x,y,z,w,h,d,material){
+    const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  }
+  function cylinder(parent,x,y,z,r1,r2,height,material,segments=14){
+    const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,height,segments),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  }
+  function sphere(parent,x,y,z,r,material){
+    const o=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  }
+  function loc(name,x,y,z){locations[name]={x,y,z};}
+  function tree(x,z){
+    cylinder(root,x,1,z,.35,.5,2,wood);
+    sphere(root,x,3,z,1.8,green);
+  }
+  function lamp(x,z){
+    cylinder(root,x,3,z,.1,.13,6,steel);
+    box(root,x,6,z,.8,.25,.8,yellow);
+    const l=new THREE.PointLight(0xffe3a4,1,14);
+    l.position.set(x,5.8,z);root.add(l);fx.lights.push(l);
+  }
+
+  // Crossing ground, village roads and railway corridor.
+  box(root,0,-.8,0,100,1.2,90,ground);
+  box(root,0,-.05,0,100,.2,90,concrete);
+  box(root,0,.05,0,15,.12,90,road);
+  box(root,0,.13,0,100,.08,12,road);
+  box(root,0,.2,0,100,.05,2,yellow);
+
+  // Two railway tracks with sleepers.
+  for(const x of [-3,3]){
+    box(root,x,.45,0,.22,.3,86,steel);
+  }
+  for(let z=-42;z<=42;z+=2){
+    box(root,0,.25,z,8,.25,.65,wood);
+  }
+  loc("railway_crossing",0,1,0);
+  loc("railway_tracks",0,1,15);
+
+  // Crossing gates and warning signs.
+  for(const side of [-1,1]){
+    const x=side*9;
+    const pivot=new THREE.Group();
+    pivot.position.set(x,2,side*4);
+    root.add(pivot);
+    box(pivot,side===-1?4:-4,0,0,8,.22,.3,red);
+    for(let i=0;i<4;i++){
+      box(pivot,(side===-1?1:-1)*(1+i*1.7),.13,0,.65,.25,.34,white);
+    }
+    fx.gates.push({pivot,side});
+    cylinder(root,x,1,side*4,.45,.55,2,red);
+    box(root,x,3,side*4,.8,1,.8,yellow);
+    for(let i=0;i<2;i++){
+      sphere(root,x+(i-.5)*.3,3,side*4+.42,.12,red);
+    }
+    loc(side===-1?"west_crossing_gate":"east_crossing_gate",x,2,side*4);
+  }
+
+  // Railway signal posts and signal lamps.
+  for(const x of [-7,7]){
+    cylinder(root,x,3,-12,.16,.2,6,steel);
+    box(root,x,6,-12,1.1,1.5,.35,dark);
+    for(let i=0;i<2;i++){
+      const l=new THREE.PointLight(i===0?0xff2525:0x28dd65,.5,8);
+      l.position.set(x,6.3-i*.65,-11.7);
+      root.add(l);fx.signals.push(l);
+    }
+  }
+  loc("railway_signal",7,3,-12);
+
+  // Animated passenger train and goods train.
+  function makeTrain(goods=false){
+    const train=new THREE.Group();
+    root.add(train);
+    const body=goods?mat("#637b51"):blue;
+    const length=goods?5:4;
+    for(let i=0;i<length;i++){
+      const car=new THREE.Group();
+      car.position.z=i*8;
+      train.add(car);
+      box(car,0,2,0,5,3,7,body);
+      box(car,0,3.65,0,5.1,.35,7.1,white);
+      if(goods){
+        box(car,0,4.2,0,4.6,.9,6,orange);
+      }else{
+        for(let w=0;w<4;w++){
+          box(car,-1.65+w*1.1,2.5,3.55,.65,1.2,.12,glass);
+        }
+        box(car,0,1.8,3.6,3.8,.18,.12,yellow);
+      }
+      for(const x of [-2.1,2.1]){
+        for(const z of [-2.3,2.3]){
+          cylinder(car,x,.9,z,.55,.55,.35,black,12).rotation.z=Math.PI/2;
+        }
+      }
+      if(i===0){
+        box(car,0,4.1,-.3,3,1,3,dark);
+        box(car,0,4.8,-.3,1.2,.35,1.2,yellow);
+      }
+    }
+    return train;
+  }
+  const passenger=makeTrain(false);
+  const goods=makeTrain(true);
+  fx.train={passenger,goods};
+  loc("passenger_train",0,2,-15);
+  loc("goods_train",0,2,20);
+
+  // Bus stand and waiting shelter.
+  box(root,-30,.2,-22,25,.3,22,road);
+  box(root,-30,3,-31,19,5,.5,blue);
+  box(root,-30,5.7,-31,20,.3,5,yellow);
+  box(root,-30,1,-27,12,.4,1,wood);
+  box(root,-30,2,-31,8,2,.15,glass);
+  loc("village_bus_stand",-30,1,-22);
+  loc("bus_waiting_shelter",-30,2,-31);
+
+  // Bus model.
+  function makeBus(x,z,color){
+    const g=new THREE.Group();
+    g.position.set(x,0,z);root.add(g);
+    box(g,0,1.8,0,5,3.5,10,color);
+    box(g,0,3.3,-.1,4.7,.35,9.5,white);
+    box(g,0,2.5,5.05,4,.8,.12,glass);
+    for(let i=0;i<4;i++){
+      box(g,-1.8+i*1.2,2.6,-5.08,.8,1.2,.1,glass);
+    }
+    for(const side of [-1,1]){
+      for(const z2 of [-3.2,3.2]){
+        cylinder(g,side*2.55,.65,z2,.65,.65,.35,black,14).rotation.z=Math.PI/2;
+      }
+    }
+    return g;
+  }
+  fx.vehicles.push(makeBus(-30,0,red));
+  loc("village_bus",-30,2,0);
+
+  // Auto-rickshaw and taxi stand.
+  function auto(x,z){
+    const g=new THREE.Group();
+    g.position.set(x,0,z);root.add(g);
+    box(g,0,1,0,2.4,1.6,3.5,green);
+    box(g,0,2,0,2.1,.6,2.4,glass);
+    for(const x2 of [-1.1,1.1]){
+      cylinder(g,x2,.45,1,.4,.4,.25,black).rotation.z=Math.PI/2;
+    }
+    cylinder(g,0,.45,-1.2,.4,.4,.25,black).rotation.z=Math.PI/2;
+    return g;
+  }
+  fx.vehicles.push(auto(-17,12));
+  fx.vehicles.push(auto(-25,12));
+  loc("auto_rickshaw_stand",-21,1,12);
+
+  const taxi=makeBus(30,12,yellow);
+  taxi.scale.set(.65,.65,.65);
+  fx.vehicles.push(taxi);
+  loc("taxi_stand",30,1,12);
+
+  // Ticket counter and railway waiting room.
+  box(root,29,3,-22,17,6,12,cream);
+  box(root,29,6.2,-22,17,.4,12,red);
+  box(root,29,2,-15.8,7,2.5,.2,glass);
+  box(root,29,1.5,-15.5,8,.4,.7,wood);
+  box(root,24,3,-15.5,3,1.5,.2,blue);
+  loc("railway_ticket_counter",29,1,-16);
+
+  box(root,29,2,-5,17,4,12,white);
+  box(root,29,4.2,-5,17,.4,12,blue);
+  box(root,24,1,-5,4,.4,1,wood);
+  box(root,34,1,-5,4,.4,1,wood);
+  loc("railway_waiting_room",29,1,-5);
+
+  // Tea stall and small village shops.
+  box(root,29,2,17,12,4,8,orange);
+  box(root,29,4.2,17,13,.3,9,red);
+  box(root,29,1.5,21.2,9,2,.2,wood);
+  for(let i=0;i<3;i++){
+    cylinder(root,26+i*3,1.8,20,.3,.3,.35,steel);
+  }
+  loc("railway_tea_stall",29,1,20);
+
+  box(root,-30,2,23,15,4,9,cream);
+  box(root,-30,4.2,23,15,.4,9,green);
+  box(root,-30,1.5,27.7,8,2,.2,wood);
+  loc("village_grocery_shop",-30,1,23);
+
+  // Village road, homes, street lights and trees.
+  for(const x of [-44,44]){
+    for(const z of [-30,-12,12,30]){
+      box(root,x,2,z,9,4,9,cream);
+      box(root,x,4.3,z,9,.5,9,red);
+      box(root,x,1,z+4.6,3,2,.2,wood);
+      tree(x+(x<0?-6:6),z);
+      lamp(x+(x<0?6:-6),z);
+    }
+  }
+
+  // Footbridge over the tracks.
+  box(root,0,9,30,18,.8,3,steel);
+  for(const x of [-8,8]){
+    box(root,x,5,30,1,8,3,concrete);
+    for(let i=0;i<7;i++){
+      box(root,x,1+i,30,2,.18,3,steel);
+    }
+  }
+  box(root,0,10,28.5,18,.3,.25,yellow);
+  box(root,0,10,31.5,18,.3,.25,yellow);
+  loc("railway_foot_overbridge",0,9,30);
+
+  // Crossing warning boards and street lamps.
+  box(root,-12,3,-9,2,3,.4,red);
+  box(root,12,3,-9,2,3,.4,red);
+  for(const z of [-38,-25,25,38])lamp(-12,z);
+  loc("crossing_warning_signs",-12,3,-9);
+
+  root.userData.railwayCrossingFX=fx;
+  root.userData.sceneLocations=locations;
+}
+
+function updateRailwayCrossingWorld(root,dt,now){
+  const fx=root?.userData?.railwayCrossingFX;
+  if(!fx)return;
+  const t=now*.001;
+  if(fx.train){
+    fx.train.passenger.position.z=((t*5)%100)-50;
+    fx.train.goods.position.z=50-((t*2.7)%100);
+  }
+  fx.gates.forEach(g=>{
+    g.pivot.rotation.z=Math.sin(t*.8)*.02;
+  });
+  fx.signals.forEach((l,i)=>{
+    l.intensity=.5+(Math.sin(t*3+i*2)+1)*.7;
+  });
+  fx.lights.forEach((l,i)=>{
+    l.intensity=1+Math.sin(t*1.4+i)*.25;
+  });
+}
+
+
+function buildZooWorld(root){
+  const mat=(c,r=.78,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:metal});
+  const ground=mat("#78956d"),path=mat("#c7b99b"),dark=mat("#30383b");
+  const cream=mat("#e8d9bd"),white=mat("#f3eee2"),green=mat("#3e8050");
+  const blue=mat("#4388b5"),glass=mat("#75c9df",.2,.15);
+  const brown=mat("#895b39"),gold=mat("#d8a844"),black=mat("#242528");
+  const red=mat("#b84a3f"),orange=mat("#d9873d"),steel=mat("#78858b",.35,.6);
+  const fx={animals:[],jeep:null,lights:[]};
+  const locations={};
+
+  function box(parent,x,y,z,w,h,d,material){
+    const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  }
+  function sphere(parent,x,y,z,sx,sy,sz,material){
+    const o=new THREE.Mesh(new THREE.SphereGeometry(1,14,12),material);
+    o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o;
+  }
+  function cylinder(parent,x,y,z,r1,r2,height,material,segments=14){
+    const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,height,segments),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  }
+  function loc(name,x,y,z){locations[name]={x,y,z};}
+  function tree(x,z){
+    cylinder(root,x,1,z,.35,.5,2,brown);
+    sphere(root,x,3,z,1.7,2,1.7,green);
+  }
+  function fence(x,z,w,d){
+    const corners=[[-w/2,-d/2],[w/2,-d/2],[-w/2,d/2],[w/2,d/2]];
+    for(const [dx,dz] of corners){
+      box(root,x+dx,1.1,z+dz,.3,2.2,.3,steel);
+    }
+    box(root,x,1.7,z-d/2,w,.18,.2,steel);
+    box(root,x,1.7,z+d/2,w,.18,.2,steel);
+    box(root,x-w/2,1.7,z,.2,.18,d,steel);
+    box(root,x+w/2,1.7,z,.2,.18,d,steel);
+  }
+  function lamp(x,z){
+    cylinder(root,x,3,z,.12,.16,6,steel);
+    box(root,x,6,z,.7,.25,.7,gold);
+    const l=new THREE.PointLight(0xffe2a8,1,15);
+    l.position.set(x,5.8,z);root.add(l);fx.lights.push(l);
+  }
+
+  // Zoo grounds and visitor paths.
+  box(root,0,-.8,0,105,1.2,95,ground);
+  box(root,0,-.05,0,105,.2,95,path);
+  box(root,0,.08,0,9,.08,90,dark);
+  box(root,0,.12,0,95,.08,7,dark);
+  box(root,0,.18,0,2,.04,90,gold);
+  loc("zoo_main_path",0,1,0);
+
+  // Main entrance and ticket plaza.
+  box(root,0,3,-40,25,6,7,cream);
+  box(root,0,6.2,-40,26,.5,8,red);
+  box(root,-7,2,-36,3,4,.3,blue);
+  box(root,7,2,-36,3,4,.3,blue);
+  box(root,0,1,-35,9,2,.3,glass);
+  box(root,-17,2,-40,8,4,5,white);
+  box(root,-17,4.2,-40,8,.3,5,green);
+  box(root,-17,1.5,-37.3,5,2,.2,glass);
+  loc("zoo_main_gate",0,2,-36);
+  loc("zoo_ticket_counter",-17,1,-38);
+
+  // Reusable cartoon animal builder.
+  function animal(name,x,z,color,kind="quadruped",scale=1){
+    const g=new THREE.Group();
+    g.position.set(x,0,z);root.add(g);
+    const fur=mat(color),belly=mat("#d9c49b"),eyes=mat("#17191b");
+    sphere(g,0,1.5,0,1.25*scale,.72*scale,.62*scale,fur);
+    sphere(g,0,1.55,.55*scale,.7*scale,.65*scale,.65*scale,fur);
+    sphere(g,0,1.65,1.05*scale,.45*scale,.48*scale,.42*scale,fur);
+    sphere(g,0,1.48,1.43*scale,.26*scale,.18*scale,.12*scale,belly);
+    for(const side of [-1,1]){
+      sphere(g,side*.28*scale,1.92*scale,1.28*scale,.09*scale,.1*scale,.08*scale,eyes);
+    }
+    const legs=[];
+    for(const side of [-1,1]){
+      for(const front of [-1,1]){
+        const leg=cylinder(g,side*.72*scale,.65*scale,front*.42*scale,.15*scale,.19*scale,.9*scale,fur);
+        legs.push(leg);
+      }
+    }
+    const tail=cylinder(g,0,1.65*scale,-.75*scale,.07*scale,.1*scale,.8*scale,fur);
+    tail.rotation.x=Math.PI/2.8;
+    if(kind==="giraffe"){
+      cylinder(g,0,2.35*scale,.45*scale,.2*scale,.3*scale,1.7*scale,fur);
+      sphere(g,0,3.25*scale,.5*scale,.4*scale,.38*scale,.4*scale,fur);
+      for(const side of [-1,1]){
+        cylinder(g,side*.2*scale,3.65*scale,.5*scale,.06,.08,.5,gold);
+      }
+      for(let i=0;i<5;i++){
+        sphere(g,(i%2-.5)*.45*scale,1.8*scale,(i-2)*.22*scale,.13,.16,.13,gold);
+      }
+    }else if(kind==="elephant"){
+      sphere(g,0,1.1*scale,1.5*scale,.32*scale,.6*scale,.3*scale,fur);
+      sphere(g,-.55*scale,1.7*scale,.35*scale,.45*scale,.5*scale,.2*scale,fur);
+      sphere(g,.55*scale,1.7*scale,.35*scale,.45*scale,.5*scale,.2*scale,fur);
+      cylinder(g,0,.65*scale,1.65*scale,.17*scale,.24*scale,1.1*scale,fur);
+    }else if(kind==="lion"){
+      sphere(g,0,1.65*scale,.85*scale,.8*scale,.8*scale,.35*scale,gold);
+      sphere(g,0,1.65*scale,1.12*scale,.43*scale,.43*scale,.3*scale,fur);
+    }else if(kind==="bird"){
+      sphere(g,0,1.7*scale,0,.7*scale,.6*scale,.8*scale,fur);
+      sphere(g,0,2.2*scale,.65*scale,.28*scale,.3*scale,.3*scale,fur);
+      cylinder(g,0,2.1*scale,1,.08,.01,.4,orange);
+    }else if(kind==="crocodile"){
+      sphere(g,0,.8*scale,.9*scale,.65*scale,.35*scale,1.1*scale,green);
+      sphere(g,0,.75*scale,1.8*scale,.35*scale,.25*scale,.65*scale,green);
+      for(let i=0;i<5;i++){
+        sphere(g,(i%2?-.3:.3)*scale,.6*scale,(i-2)*.3*scale,.12,.15,.12,green);
+      }
+    }
+    fx.animals.push({group:g,legs,tail,phase:fx.animals.length*.8});
+    loc(name,x,1,z);
+    return g;
+  }
+
+  // Lion enclosure.
+  fence(-34,-22,23,18);
+  box(root,-34,.1,-22,22,.2,17,mat("#9a855f"));
+  animal("lion_enclosure",-34,-22,"#c18b42","lion",1.2);
+  tree(-40,-27);tree(-28,-27);
+  loc("lion_viewing_area",-34,1,-11);
+
+  // Tiger habitat with rocky shelter.
+  fence(0,-22,24,18);
+  box(root,0,.1,-22,23,.2,17,mat("#a58c64"));
+  animal("tiger_enclosure",0,-22,"#dc8b36","quadruped",1.15);
+  sphere(root,-6,1,-26,3,1.5,2,mat("#817b72"));
+  tree(8,-28);
+  loc("tiger_viewing_area",0,1,-11);
+
+  // Elephant habitat.
+  fence(34,-22,23,18);
+  box(root,34,.1,-22,22,.2,17,mat("#9a956f"));
+  animal("elephant_habitat",34,-22,"#888c8c","elephant",1.2);
+  cylinder(root,34,.4,-24,3,3,.5,glass,20);
+  tree(28,-28);tree(40,-28);
+  loc("elephant_viewing_area",34,1,-11);
+
+  // Giraffe and zebra savannah.
+  fence(-34,5,23,20);
+  box(root,-34,.1,5,22,.2,19,mat("#b2a06b"));
+  animal("giraffe_savannah",-37,5,"#d6a34e","giraffe",1.05);
+  animal("zebra_savannah",-30,8,"#eeeeea","quadruped",.9);
+  loc("giraffe_and_zebra",-34,1,17);
+
+  // Deer and antelope meadow.
+  fence(0,5,24,20);
+  box(root,0,.1,5,23,.2,19,mat("#a5a66a"));
+  animal("deer_meadow",-4,5,"#a97845","quadruped",.85);
+  animal("antelope_meadow",4,8,"#bb9662","quadruped",.85);
+  tree(-8,0);tree(8,0);
+  loc("deer_meadow_view",0,1,17);
+
+  // Monkey island.
+  fence(34,5,23,20);
+  box(root,34,.1,5,22,.2,19,mat("#9b8b6a"));
+  cylinder(root,34,.5,5,5,5,.6,glass,24);
+  animal("monkey_island",34,5,"#80583e","quadruped",.7);
+  tree(29,0);tree(39,0);
+  loc("monkey_island_bridge",34,1,17);
+
+  // Bird aviary with net roof and perches.
+  box(root,-34,3,32,22,6,15,steel);
+  box(root,-34,6.2,32,22,.15,15,glass);
+  for(const x of [-44,-24]){
+    for(const z of [25,39]){
+      cylinder(root,x,3,z,.12,.12,6,steel);
+    }
+  }
+  for(let i=0;i<5;i++){
+    cylinder(root,-42+i*4,2,32,.12,.12,5,wood);
+  }
+  animal("bird_aviary",-34,32,"#e2bd48","bird",.8);
+  animal("parrot_aviary",-29,35,"#4ba66b","bird",.7);
+  loc("bird_aviary_entrance",-34,1,23);
+
+  // Crocodile pond.
+  box(root,0,0,32,22,.35,15,mat("#527f9a"));
+  animal("crocodile_pond",0,1,32,"#68844b","crocodile",1);
+  for(let i=0;i<5;i++){
+    sphere(root,-8+i*4,.35,27,.6,.12,.6,mat("#80b8c3"));
+  }
+  loc("crocodile_pond_view",0,1,23);
+
+  // Aquarium building and display tanks.
+  box(root,34,3,32,23,6,15,blue);
+  box(root,34,6.2,32,23,.35,15,dark);
+  for(let i=0;i<3;i++){
+    box(root,27+i*7,2.8,39,5.5,3.5,.5,glass);
+    for(let j=0;j<3;j++){
+      sphere(root,26+i*7+j*1.5,2.5,38.6,.35,.18,.4,gold);
+    }
+  }
+  loc("aquarium_entrance",34,1,23);
+  loc("aquarium_fish_gallery",34,2,39);
+
+  // Reptile house.
+  box(root,-3,2,47,18,4,8,cream);
+  box(root,-3,4.2,47,19,.3,9,green);
+  for(let i=0;i<3;i++){
+    box(root,-9+i*6,1.8,51.2,4.5,2.8,.25,glass);
+  }
+  loc("reptile_house",-3,1,42);
+
+  // Veterinary hospital and animal-care center.
+  box(root,24,3,48,20,6,11,white);
+  box(root,24,6.2,48,20,.4,11,blue);
+  box(root,24,2,53.7,7,2.5,.2,glass);
+  box(root,19,1,42,5,.5,2,wood);
+  loc("zoo_veterinary_hospital",24,1,42);
+  loc("animal_care_center",24,1,53);
+
+  // Safari jeep route and moving vehicle.
+  box(root,0,.12,-5,85,.08,4,orange);
+  const jeep=new THREE.Group();
+  root.add(jeep);
+  box(jeep,0,1,0,3,1.2,5,green);
+  box(jeep,0,2,0,2.7,.3,4.5,steel);
+  box(jeep,0,2.5,-.2,2,.7,2.5,glass);
+  for(const side of [-1,1]){
+    for(const z of [-1.7,1.7]){
+      cylinder(jeep,side*1.6,.55,z,.5,.5,.3,black).rotation.z=Math.PI/2;
+    }
+  }
+  fx.jeep=jeep;
+  loc("safari_jeep_route",0,1,-5);
+  loc("safari_jeep",0,1,-5);
+
+  // Food court, visitor rest area and gift shop.
+  box(root,-17,2,48,14,4,9,orange);
+  box(root,-17,4.2,48,14,.3,9,red);
+  box(root,-17,1.3,52.8,9,1.5,.2,wood);
+  loc("zoo_food_court",-17,1,42);
+  box(root,-44,2,48,10,4,8,cream);
+  box(root,-44,4.2,48,10,.3,8,gold);
+  loc("zoo_gift_shop",-44,1,42);
+
+  // Benches, trees and path lighting.
+  for(let i=0;i<8;i++){
+    const z=-32+i*10;
+    tree(-49,z);
+    tree(49,z);
+    box(root,-46,1,z+3,3,.5,1,wood);
+    lamp(-45,z);
+    lamp(45,z);
+  }
+
+  root.userData.zooFX=fx;
+  root.userData.sceneLocations=locations;
+}
+
+function updateZooWorld(root,dt,now){
+  const fx=root?.userData?.zooFX;
+  if(!fx)return;
+  const t=now*.001;
+  fx.animals.forEach((a,i)=>{
+    const sway=Math.sin(t*1.5+a.phase)*.035;
+    a.group.rotation.y=sway;
+    a.legs.forEach((leg,j)=>{
+      leg.rotation.z=Math.sin(t*2+a.phase+j*Math.PI)*.08;
+    });
+    a.tail.rotation.x=Math.PI/2.8+Math.sin(t*2+a.phase)*.12;
+  });
+  if(fx.jeep){
+    const angle=t*.18;
+    fx.jeep.position.set(Math.sin(angle)*32,0,-5+Math.cos(angle)*20);
+    fx.jeep.rotation.y=Math.atan2(Math.cos(angle)*32,-Math.sin(angle)*20);
+  }
+  fx.lights.forEach((l,i)=>l.intensity=1+Math.sin(t*1.3+i)*.2);
+}
+
+
+function buildTempleFairWorld(root){
+  const mat=(c,r=.7,metal=0,e=null,p=0)=>new THREE.MeshStandardMaterial({
+    color:c,roughness:r,metalness:metal,
+    ...(e?{emissive:new THREE.Color(e),emissiveIntensity:p}:{})
+  });
+  const stone=mat("#c9b99b"),marble=mat("#e9dfca",.3);
+  const darkStone=mat("#756657"),gold=mat("#d5a447",.3,.65);
+  const red=mat("#a83d32"),saffron=mat("#e58b32");
+  const green=mat("#397c50"),blue=mat("#477da0");
+  const wood=mat("#815438"),black=mat("#27272a");
+  const steel=mat("#687987",.38,.65),white=mat("#f1eee4",.4);
+  const glass=mat("#f3c875",.2,.1,"#ffbd4d",.35);
+  const fx={lamps:[],flames:[],flags:[],chariot:null,wheelGroups:[],ferrisWheel:null,ferrisCabins:[],lights:[]};
+  const locations={};
+
+  function box(parent,x,y,z,w,h,d,material){
+    const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  }
+  function sphere(parent,x,y,z,sx,sy,sz,material){
+    const o=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),material);
+    o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o;
+  }
+  function cylinder(parent,x,y,z,r1,r2,height,material,segments=20){
+    const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,height,segments),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  }
+  function cone(parent,x,y,z,r,height,material,segments=12){
+    const o=new THREE.Mesh(new THREE.ConeGeometry(r,height,segments),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  }
+  function loc(name,x,y,z){locations[name]={x,y,z};}
+  function pillar(x,z,height=7){
+    cylinder(root,x,height/2,z,.52,.62,height,stone,16);
+    cylinder(root,x,.35,z,.85,.85,.5,gold,16);
+    cylinder(root,x,height-.2,z,.85,.85,.4,gold,16);
+    for(let y=1;y<height;y+=1.5){
+      cylinder(root,x,y,z,.56,.56,.12,darkStone,16);
+    }
+    box(root,x,height+.25,z,1.5,.3,1.5,gold);
+  }
+  function diya(x,z){
+    const g=new THREE.Group();
+    g.position.set(x,0,z);root.add(g);
+    sphere(g,0,.18,0,.48,.15,.35,gold);
+    const flame=sphere(g,0,.55,0,.13,.35,.13,glass);
+    fx.flames.push({flame,phase:fx.flames.length*.7});
+    fx.lamps.push(g);
+  }
+  function lamp(x,y,z,intensity=1.2){
+    const l=new THREE.PointLight(0xffbd68,intensity,18);
+    l.position.set(x,y,z);root.add(l);fx.lights.push(l);
+  }
+  function tree(x,z){
+    cylinder(root,x,1,z,.35,.5,2,wood);
+    sphere(root,x,3,z,1.5,2,1.5,green);
+  }
+
+  // Temple grounds and large marble courtyard.
+  box(root,0,-.8,0,105,1.2,95,mat("#87947a"));
+  box(root,0,-.05,0,100,.2,90,marble);
+  box(root,0,.08,0,12,.08,85,stone);
+  box(root,0,.12,0,100,.08,9,stone);
+  loc("temple_courtyard",0,1,0);
+
+  // Grand temple plinth and main sanctum.
+  box(root,-12,.7,-10,35,1.4,31,darkStone);
+  box(root,-12,1.5,-10,32,.3,28,marble);
+  box(root,-12,3.8,-17,20,5,14,stone);
+  box(root,-12,6.4,-17,22,.5,16,gold);
+  box(root,-12,2.8,-9.8,13,3.5,.5,red);
+  box(root,-12,3.2,-9.45,6,2.7,.15,black);
+  box(root,-12,1.1,-9.3,9,1.2,.5,marble);
+
+  // Deep temple entrance stairs.
+  for(let i=0;i<6;i++){
+    box(root,-12,0.25+i*.35,-5+i*1.1,17, .35,2.2,marble);
+  }
+  loc("temple_main_entrance",-12,1,-5);
+  loc("sanctum_entrance",-12,2,-9);
+
+  // Tall tiered shikhara with decorative rings.
+  const sx=-12,sz=-20;
+  for(let i=0;i<7;i++){
+    const radius=5.6-i*.68;
+    const height=1.8;
+    cone(root,sx,7.3+i*1.35,sz,radius,height, i%2?darkStone:stone,12);
+    cylinder(root,sx,7.3+i*1.35-height*.45,sz,radius*.92,radius*.92,.13,gold,16);
+  }
+  cylinder(root,sx,17.1,sz,.28,.38,1.3,gold,16);
+  sphere(root,sx,17.9,sz,.45,.3,.45,gold);
+  cone(root,sx,18.5,sz,.4,1,gold,12);
+  loc("temple_shikhara",sx,12,sz);
+
+  // Carved-looking temple mandapa with pillars and roof.
+  box(root,-12,4,-1,27,1,13,stone);
+  for(const x of [-23,-16,-8,-1]){
+    for(const z of [-6,3]){
+      pillar(x,z,6);
+    }
+  }
+  box(root,-12,7.2,-1,29,1,15,darkStone);
+  box(root,-12,7.8,-1,27,.25,13,gold);
+  for(let i=0;i<7;i++){
+    box(root,-24+i*4,8,-1,.18,.25,12,gold);
+  }
+  loc("temple_mandapa",-12,2,-1);
+  loc("prayer_hall",-12,2,2);
+
+  // Inner sanctum altar and sacred decorative lamps.
+  box(root,-12,1.8,-17,8,1.2,5,gold);
+  box(root,-12,3,-17,5,1.5,2,red);
+  sphere(root,-12,4.2,-17,1,.9,.7,gold);
+  for(const x of [-18,-6]){
+    diya(x,-13);
+    diya(x,-3);
+  }
+  loc("sanctum_altar",-12,2,-17);
+
+  // Temple bells and ornamental arches.
+  for(const x of [-24,-18,-6,0]){
+    cylinder(root,x,7,-8,.12,.12,2,gold);
+    sphere(root,x,5.7,-8,.32,.38,.32,gold);
+  }
+  box(root,-12,8,-8,27,.35,.5,gold);
+  loc("temple_bells",-12,5,-8);
+
+  // Side shrines and sacred garden.
+  for(const x of [-38,15]){
+    box(root,x,2,-15,10,4,9,stone);
+    box(root,x,4.2,-15,11,.4,10,red);
+    cone(root,x,6.5,-15,4,5,gold,12);
+    box(root,x,1,-10,5,2,.2,marble);
+  }
+  loc("side_shrine",-38,1,-15);
+  for(const x of [-43,-34,20,30]){
+    tree(x,-27);
+    diya(x,-20);
+  }
+  loc("temple_garden",25,1,-25);
+
+  // Decorative festival entrance arch and flag poles.
+  box(root,15,5,-38,28,1,1,gold);
+  for(const x of [3,27]){
+    box(root,x,3,-38,.8,6,.8,red);
+    sphere(root,x,6.5,-38,.7,.7,.7,gold);
+  }
+  for(let i=0;i<5;i++){
+    const pole=cylinder(root,3+i*6,5,-39,.08,.1,9,gold);
+    const flag=new THREE.Group();
+    flag.position.set(3+i*6,8,-39);
+    root.add(flag);
+    const cloth=box(flag,1,0,0,2,.9,.08,i%2?red:saffron);
+    fx.flags.push({flag,phase:i*.8});
+  }
+  loc("festival_entrance",15,2,-38);
+
+  // Rath Yatra chariot: decorated platform, canopy and large wheels.
+  const chariot=new THREE.Group();
+  chariot.position.set(30,0,10);
+  root.add(chariot);
+  box(chariot,0,2,0,9,1.2,7,red);
+  box(chariot,0,2.7,0,9.5,.25,7.5,gold);
+  for(const x of [-3.5,3.5]){
+    for(const z of [-2.6,2.6]){
+      const wheel=new THREE.Group();
+      wheel.position.set(x,1,z);
+      chariot.add(wheel);
+      cylinder(wheel,0,0,0,1.55,1.55,.6,wood,24).rotation.x=Math.PI/2;
+      cylinder(wheel,0,0,.35,.55,.55,.12,gold,20).rotation.x=Math.PI/2;
+      for(let j=0;j<8;j++){
+        const spoke=box(wheel,0,0,0,.14,2.7,.12,gold);
+        spoke.rotation.z=j*Math.PI/4;
+      }
+      fx.wheelGroups.push(wheel);
+    }
+  }
+  for(const x of [-3,3]){
+    box(chariot,x,5,0,.3,5,.3,gold);
+  }
+  box(chariot,0,7,0,7,.5,6,red);
+  cone(chariot,0,9,0,4,4,saffron,12);
+  sphere(chariot,0,11,0,.35,.5,.35,gold);
+  for(let i=0;i<8;i++){
+    const angle=i*Math.PI/4;
+    sphere(chariot,Math.cos(angle)*4.2,3,Math.sin(angle)*3.2,.25,.25,.25,gold);
+  }
+  fx.chariot=chariot;
+  loc("rath_yatra_chariot",30,2,10);
+  loc("chariot_wheels",30,1,10);
+
+  // Festival stalls with counters, awnings and display goods.
+  function stall(x,z,name,color){
+    box(root,x,1.5,z,8,3,6,wood);
+    box(root,x,3.3,z,9,.35,7,color);
+    box(root,x,2.3,z+3.1,7,1.3,.25,marble);
+    for(let i=0;i<4;i++){
+      sphere(root,x-2.5+i*1.6,2.2,z+2,.35,.3,.35,gold);
+    }
+    loc(name,x,1,z+4);
+  }
+  stall(-37,10,"flower_shop",red);
+  stall(-24,10,"prasad_shop",saffron);
+  stall(-11,10,"sweets_shop",gold);
+  stall(2,10,"festival_food_stall",green);
+  stall(15,22,"handicraft_shop",blue);
+  stall(28,22,"coconut_water_stall",green);
+
+  // Cultural stage with decorative backdrop.
+  box(root,-26,1,34,23,1,12,darkStone);
+  box(root,-26,3,39,22,4,.5,red);
+  box(root,-26,5.2,39,23,.4,.5,gold);
+  box(root,-26,1.8,32,17,1.5,.4,wood);
+  for(const x of [-35,-26,-17]){
+    cylinder(root,x,3,34,.15,.2,4,gold);
+  }
+  loc("cultural_stage",-26,2,34);
+  loc("dance_performance_area",-26,1,28);
+
+  // Festival Ferris wheel and small fair ride.
+  const wheel=new THREE.Group();
+  wheel.position.set(34,8,36);
+  root.add(wheel);
+  fx.ferrisWheel=wheel;
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(6,.18,8,48),steel);
+  wheel.add(rim);
+  rim.rotation.z=Math.PI/2;
+  const hub=sphere(wheel,0,0,0,.8,.8,.8,gold);
+  for(let i=0;i<12;i++){
+    const angle=i*Math.PI/6;
+    const spoke=box(wheel,Math.cos(angle)*3,Math.sin(angle)*3,0,.15,6,.15,gold);
+    spoke.rotation.z=-angle;
+    const cabin=new THREE.Group();
+    cabin.position.set(Math.cos(angle)*6,Math.sin(angle)*6,0);
+    wheel.add(cabin);
+    box(cabin,0,0,0,1,.8,1,red);
+    fx.ferrisCabins.push(cabin);
+  }
+  box(root,34,3,36,2,6,2,steel);
+  loc("festival_ferris_wheel",34,2,36);
+
+  // Food court seating and visitor rest area.
+  box(root,0,.2,34,18,.3,12,mat("#a9a18b"));
+  for(const x of [-6,0,6]){
+    box(root,x,1,34,3,.3,2,wood);
+    for(const side of [-1,1]){
+      box(root,x,1,34+side*1.8,1,.8,.2,red);
+    }
+  }
+  loc("festival_food_court",0,1,34);
+
+  // Warm lantern strings across the fair.
+  for(let i=0;i<9;i++){
+    const x=-40+i*10;
+    cylinder(root,x,4,18,.06,.06,8,wood);
+    sphere(root,x,8,18,.22,.3,.22,glass);
+    if(i%2===0)lamp(x,7,18,.65);
+  }
+  for(const x of [-42,-20,2,24,44]){
+    lamp(x,6,25,1);
+  }
+
+  // Decorative rangoli patterns.
+  for(const [x,z] of [[0,0],[20,-5],[-35,0]]){
+    cylinder(root,x,.2,z,2.5,2.5,.08,red,32);
+    cylinder(root,x,.26,z,1.7,1.7,.08,gold,32);
+    cylinder(root,x,.32,z,.8,.8,.08,blue,32);
+    for(let i=0;i<8;i++){
+      const angle=i*Math.PI/4;
+      sphere(root,x+Math.cos(angle)*1.4,.4,z+Math.sin(angle)*1.4,.3,.12,.3,white);
+    }
+  }
+  loc("rangoli_courtyard",0,1,0);
+
+  root.userData.templeFairFX=fx;
+  root.userData.sceneLocations=locations;
+}
+
+function updateTempleFairWorld(root,dt,now){
+  const fx=root?.userData?.templeFairFX;
+  if(!fx)return;
+  const t=now*.001;
+  fx.flags.forEach(f=>{
+    f.flag.rotation.z=Math.sin(t*2+f.phase)*.12;
+  });
+  fx.flames.forEach(f=>{
+    const pulse=1+Math.sin(t*9+f.phase)*.18;
+    f.flame.scale.set(.13*pulse,.35*pulse,.13*pulse);
+    f.flame.position.y=.55+Math.sin(t*7+f.phase)*.035;
+  });
+  fx.lights.forEach((l,i)=>{
+    l.intensity=.8+Math.sin(t*2+i)*.25;
+  });
+  fx.wheelGroups.forEach((w,i)=>{
+    if(i<4)w.rotation.x=t*1.5;
+  });
+  if(fx.ferrisWheel){
+    fx.ferrisWheel.rotation.z=t*.22;
+    fx.ferrisCabins.forEach(cabin=>{
+      cabin.rotation.z=-fx.ferrisWheel.rotation.z;
+    });
+  }
+  if(fx.chariot){
+    fx.chariot.position.x=30+Math.sin(t*.22)*1.5;
+    fx.chariot.rotation.y=Math.sin(t*.22)*.025;
+  }
+}
+
+
+function buildRailwayJunctionWorld(root){
+  const mat=(color,roughness=.75,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+  const concrete=mat("#aeb5bb"),dark=mat("#303943"),steel=mat("#687987",.38,.65);
+  const rail=mat("#59636b",.3,.8),wood=mat("#79563a"),glass=new THREE.MeshStandardMaterial({color:"#75c9e8",roughness:.2,metalness:.25,transparent:true,opacity:.48});
+  const white=mat("#f1eee4"),yellow=mat("#f5c542"),red=mat("#df3434"),green=mat("#20bd68"),blue=mat("#2679bd"),trainRed=mat("#bd3434");
+  const fx={trains:[],signals:[],escalators:[],lights:[],wheelMeshes:[]};
+  const box=(parent,x,y,z,w,h,d,material)=>{
+    const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+    o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;
+  };
+  const cyl=(parent,x,y,z,r1,r2,h,material,segments=16)=>{
+    const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments),material);
+    o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o;
+  };
+  const sphere=(parent,x,y,z,r,material)=>{
+    const o=new THREE.Mesh(new THREE.SphereGeometry(r,12,8),material);
+    o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const ground=box(root,0,-.7,0,110,1,100,mat("#777e70"));
+  box(root,0,-.12,0,108,.18,98,mat("#999b91"));
+
+  // Three long railway tracks with sleepers and rails.
+  for(const x of [-17,0,17]){
+    for(let z=-43;z<=43;z+=2.2){
+      box(root,x,.12,z,3.2,.22,.48,wood);
+    }
+    for(const dx of [-.95,.95]){
+      box(root,x+dx,.32,0,.16,.28,94,rail);
+    }
+    box(root,x,.04,0,4,.12,94,dark);
+  }
+
+  // Platforms, safety edges, benches and lamps.
+  for(const x of [-8.5,8.5]){
+    box(root,x,.45,0,7,.8,88,concrete);
+    box(root,x,.88,0,6.8,.08,88,white);
+    box(root,x+3.05,.93,0,.22,.1,86,yellow);
+    for(let z=-34;z<=34;z+=17){
+      box(root,x,.98,z,2.8,.18,1.1,wood);
+      box(root,x,.55,z,2.8,.85,.12,wood);
+      for(const dx of [-1.1,1.1])box(root,x+dx,.35,z,.12,.7,.12,steel);
+    }
+    for(let z=-36;z<=36;z+=12){
+      box(root,x,.98,z,1.5,.16,.55,blue);
+      cyl(root,x,.98,z, .08,.08,5,steel);
+      const lamp=sphere(root,x,5.2,z,.34,yellow);
+      lamp.material=yellow;
+      fx.lights.push(lamp);
+    }
+  }
+
+  // Main station concourse and ticket hall.
+  box(root,0,3,-42,55,7,12,white);
+  box(root,0,7,-42,57,.7,14,blue);
+  box(root,-18,5,-35,1,5,1,steel);
+  box(root,18,5,-35,1,5,1,steel);
+  box(root,0,4,-35,35,5,.35,glass);
+  box(root,0,1.5,-41,16,2.5,.5,wood);
+  for(let x=-12;x<=12;x+=6){
+    box(root,x,2,-45,4,2,.4,blue);
+    box(root,x,3.25,-45,4,.2,.5,yellow);
+  }
+  // Station clock.
+  cyl(root,0,6,-34,1.2,1.2,.25,white,24);
+  cyl(root,0,6,-33.82,.08,.08,.08,red);
+  // Roof canopy.
+  for(const x of [-12,12]){
+    for(let z=-28;z<=30;z+=14)box(root,x,5,z,.45,9,.45,steel);
+  }
+  box(root,0,9,0,29,.35,82,blue);
+  box(root,0,9.22,0,27,.12,80,glass);
+
+  // Foot overbridge across the platforms.
+  box(root,0,12,4,58,1.2,5,concrete);
+  box(root,0,13,4,58,.18,.18,steel);
+  for(const x of [-28,28]){
+    const stair=box(root,x,6,4,5,1,15,concrete);
+    stair.rotation.x=-.48;
+    for(let i=0;i<8;i++)box(root,x,1+i*.65,10-i*1.65,5,.18,1.1,white);
+  }
+  for(const x of [-17,0,17]){
+    box(root,x,11.5,4,.3,1,.3,steel);
+    box(root,x,11.5,0,.3,1,.3,steel);
+  }
+
+  // Moving passenger trains.
+  function makeTrain(color,offset){
+    const g=new THREE.Group();
+    box(g,0,2,0,5,3.5,11,color);
+    box(g,0,4,1,4.8,.5,8,white);
+    box(g,0,2.9,-4.4,4.2,1.4,1.2,glass);
+    for(const side of [-1,1]){
+      box(g,side*2.52,2.5,0,.12,1.2,8,white);
+      for(let z=-3;z<=3;z+=2){
+        box(g,side*2.58,2.7,z,.08,.8,1.25,glass);
+      }
+    }
+    for(const z of [-3.5,3.5]){
+      for(const x of [-1.7,1.7]){
+        const wheel=cyl(g,x,.75,z,.55,.55,.35,dark,16);wheel.rotation.z=Math.PI/2;fx.wheelMeshes.push(wheel);
+      }
+    }
+    for(let i=0;i<5;i++){
+      const car=new THREE.Group();
+      box(car,0,2,0,4.7,3.2,9,blue);
+      box(car,0,3.7,0,4.6,.35,8.8,white);
+      for(const side of [-1,1]){
+        box(car,side*2.38,2.5,0,.12,1.1,8.4,white);
+        for(let z=-3;z<=3;z+=2)box(car,side*2.45,2.6,z,.08,.7,1.1,glass);
+      }
+      for(const z of [-3,3])for(const x of [-1.6,1.6]){const wheel=cyl(car,x,.65,z,.48,.48,.3,dark,12);wheel.rotation.z=Math.PI/2;fx.wheelMeshes.push(wheel);}
+      car.position.z=7+i*9.5;g.add(car);
+    }
+    g.position.set(offset,.5,-35);root.add(g);fx.trains.push({group:g,offset});
+  }
+  makeTrain(trainRed,-17);
+  makeTrain(blue,17);
+
+  // Railway signal towers with animated lights.
+  for(const x of [-21,-4,13,22]){
+    box(root,x,4,34,.35,8,.35,steel);
+    box(root,x,8,34,1.6,2.4,.55,dark);
+    const lamps=[];
+    for(let i=0;i<3;i++){
+      const lamp=sphere(root,x,8.7-i*.7,33.68,.23,[red,yellow,green][i]);
+      lamps.push(lamp);
+    }
+    fx.signals.push(lamps);
+  }
+
+  // Control cabin and signal control room.
+  box(root,-39,2,22,13,4,12,white);
+  box(root,-39,4.2,22,13,.4,12,blue);
+  box(root,-39,2.5,15,10,2,.2,glass);
+  box(root,-39,1,27,8,1,.3,wood);
+  for(let x=-43;x<=-35;x+=2)box(root,x,3,15,.12,2,.12,steel);
+
+  // Underground metro cutaway station.
+  box(root,37,-2,22,30,1,32,dark);
+  box(root,37,-5,22,30,1,32,concrete);
+  for(const x of [29,45]){
+    box(root,x,-2.5,22,1,5,32,concrete);
+    box(root,x,-1,22,.5,2,30,glass);
+  }
+  box(root,37,-.1,6,30,.5,1,blue);
+  box(root,37,-.1,38,30,.5,1,blue);
+  for(const x of [31,43]){
+    box(root,x,-3,22,3,.5,25,white);
+    for(let z=12;z<=32;z+=5)box(root,x,-2.6,z,2,.12,.3,wood);
+  }
+  // Metro train inside the underground cutaway.
+  const metro=new THREE.Group();
+  box(metro,0,0,0,5,3,9,blue);
+  box(metro,0,1.8,0,4.8,.3,8.8,white);
+  for(const side of [-1,1]){
+    box(metro,side*2.55,.2,0,.1,1.2,7,white);
+    for(let z=-2.5;z<=2.5;z+=2)box(metro,side*2.62,.4,z,.08,.7,1.1,glass);
+  }
+  metro.position.set(37,-3.5,7);root.add(metro);
+  fx.metro=metro;
+
+  // Metro entrance, stairs, ticket gates and escalators.
+  box(root,37,.5,42,17,1,8,blue);
+  box(root,37,2,42,15,2,.3,glass);
+  for(let i=0;i<9;i++)box(root,31+i*1.5,-.2-i*.35,30+i*.9,1.3,.18,1.1,steel);
+  for(const x of [33,37,41]){
+    box(root,x,.8,38,.35,1.6,.5,dark);
+    box(root,x,1.7,38,.8,.12,.6,green);
+  }
+  for(let i=0;i<10;i++)box(root,47,-.1+i*.35,18+i*.65,3,.16,.9,steel);
+
+  // Bus/taxi stand, trees and street lights.
+  box(root,0,.1,48,90,.2,8,dark);
+  for(const x of [-36,-25,25,36]){
+    cyl(root,x,1,47,.65,.65,1.8,green,12);
+    cyl(root,x,2.3,47,1.5,.25,2.5,mat("#347b43"),12);
+  }
+  for(const x of [-42,42]){
+    box(root,x,3,43,.3,6,.3,steel);
+    sphere(root,x,6,43,.5,yellow);
+  }
+
+  root.userData.junctionFX=fx;
+  root.userData.sceneLocations={
+    main_station_concourse:[0,0,-42],
+    platform_one:[-8,0,0],
+    platform_two:[8,0,0],
+    railway_track:[0,0,0],
+    passenger_train:[-17,0,-35],
+    train_coaches:[-17,0,0],
+    foot_overbridge:[0,12,4],
+    signal_control_room:[-39,0,22],
+    railway_signals:[-21,0,34],
+    metro_entrance:[37,0,42],
+    underground_metro_station:[37,-3,22],
+    metro_train:[37,-3,7],
+    metro_ticket_gates:[37,0,38],
+    bus_taxi_stand:[0,0,48]
+  };
+}
+
+function updateRailwayJunctionWorld(root,dt,now){
+  const fx=root?.userData?.junctionFX;if(!fx)return;
+  const t=now*.001;
+  for(const train of fx.trains){
+    train.group.position.z=-41.5+((t*5+(train.offset<0?0:19.5))%39);
+  }
+  if(fx.metro)fx.metro.position.z=7+Math.sin(t*.22)*9;
+  fx.wheelMeshes.forEach(wheel=>{wheel.rotation.x=t*5;});
+  fx.signals.forEach((lamps,i)=>{
+    const active=Math.floor(t*1.4+i)%3;
+    lamps.forEach((lamp,j)=>{
+      lamp.material.emissive.setHex(j===active?[0xff2020,0xffbb20,0x20ff70][j]:0x000000);
+      lamp.material.emissiveIntensity=j===active?1.2:0;
+    });
+  });
+  fx.lights.forEach((lamp,i)=>{
+    lamp.material.emissive.setHex(0xffbd55);
+    lamp.material.emissiveIntensity=.5+.35*Math.sin(t*2+i);
+  });
+}
+
 function buildWorld(kind){const root=group(scene);root.name="world-"+kind;box(root,0,-.25,0,kind==="village"?220:120,.4,kind==="village"?220:120,kind==="horror"?"#171820":kind==="beach"?"#e4c98c":"#83b965");
+if(kind==="airport"){buildAirportWorld(root);}
+if(kind==="farm"){buildFarmWorld(root);}
+if(kind==="restaurant"){buildRestaurantHotelWorld(root);}
+if(kind==="templefair"){buildTempleFairWorld(root);}
+if(kind==="railwayjunction"){buildRailwayJunctionWorld(root);}
+if(kind==="zoo"){buildZooWorld(root);}
+if(kind==="railwaycrossing"){buildRailwayCrossingWorld(root);}
+if(kind==="shoppingstreet"){buildShoppingStreetWorld(root);}
+if(kind==="transport"){buildTransportWorld(root);}
+if(kind==="sports"){buildSportsWorld(root);}
+if(kind==="museum"){buildMuseumWorld(root);}
+if(kind==="construction"){buildConstructionWorld(root);}
+if(kind==="firestation"){buildFireRescueWorld(root);}
+if(kind==="metro"){buildMetroCityWorld(root);}
+if(kind==="college"){buildCollegeWorld(root);}
+if(kind==="shoppingmall"){buildShoppingMallWorld(root);}
+if(kind==="wedding"){buildWeddingWorld(root);}
+if(kind==="amusement"){buildAmusementParkWorld(root);}
 if(kind==="village"){
  // Actual tree branch locations are collected as village trees are created.
  root.userData.villageTreePerches=[];
@@ -3530,6 +7789,809 @@ if(kind==="horror"){
  };
 }
 
+
+if(kind==="forest"){
+ // Jungle trails and forest clearings.
+ box(root,0,.03,0,9,.08,112,"#b99a69");
+ box(root,-20,.03,10,42,.08,7,"#b99a69");
+ box(root,20,.03,-18,38,.08,7,"#b99a69");
+
+ // Waterfall, cliff and river.
+ box(root,0,-.02,-43,116,.12,24,"#368fae");
+ box(root,0,5,-30,116,10,5,"#777b78");
+ box(root,0,5,-27.2,15,10,.18,"#55b9d0");
+ for(let x=-5;x<=5;x+=2.5){
+  const f=box(root,x,4.8,-26.9,1.5,8.8,.12,"#8be3ed");
+  f.material.transparent=true;f.material.opacity=.72;
+ }
+ box(root,0,.08,-12,13,.12,42,"#399fc0");
+ for(let i=0;i<12;i++){
+  box(root,-5+(i%3)*5,.16,-31+i*3,1.5,.035,2,"#b4f0ee");
+ }
+
+ // Rocky banks.
+ for(let i=0;i<30;i++){
+  const side=i%2?1:-1,z=-48+Math.floor(i/2)*6;
+  const r=sphere(root,side*(8+(i*7)%8),.65+(i%3)*.2,z,.9+(i%3)*.3,"#777f78");
+  r.scale.y=.7;
+ }
+
+ // Wooden bridge and railings.
+ box(root,0,1.05,-12,18,.35,4,"#8a5835");
+ for(let x=-8;x<=8;x+=2){
+  box(root,x,1.42,-13.7,.22,.8,.22,"#70472e");
+  box(root,x,1.42,-10.3,.22,.8,.22,"#70472e");
+ }
+ box(root,0,1.75,-13.7,18,.18,.22,"#a87549");
+ box(root,0,1.75,-10.3,18,.18,.22,"#a87549");
+
+ // Cave entrance.
+ box(root,28,2,-31,12,4,1,"#555b57");
+ const cave=sphere(root,28,2,-30.35,3.1,"#20272b");
+ cave.scale.set(1.7,1.35,.25);
+
+ // Dense trees around a walkable central trail.
+ for(const side of [-1,1]){
+  for(let i=0;i<19;i++){
+   tree(root,side*(18+(i%4)*7),-52+i*5.8,1.45+(i%3)*.22);
+  }
+ }
+ for(const q of [[-48,-48],[48,-48],[-49,48],[49,48],[-35,5],[35,8],[-28,-22],[31,28]]){
+  tree(root,q[0],q[1],2.05);
+ }
+
+ // Ferns and mushrooms.
+ for(let i=0;i<54;i++){
+  const x=(i%2?1:-1)*(7+(i%5)*2.2);
+  const z=-52+(i*13)%105;
+  const plant=group(root,x,0,z);
+  for(let j=0;j<3;j++){
+   const leaf=mesh(plant,new THREE.ConeGeometry(.38,1.5,5),
+    "#3d914d",(j-1)*.35,.65,0);
+   leaf.rotation.z=(j-1)*.55;
+  }
+  if(i%6===0){
+   const cap=sphere(plant,0,.35,0,.32,"#d65c45");
+   cap.scale.y=.45;
+   cyl(plant,0,.12,0,.1,.1,.3,"#e7d8b6");
+  }
+ }
+
+ // Ranger hut and campsite.
+ box(root,-34,1.6,34,10,3.2,8,"#a8794b");
+ box(root,-34,3.55,34,12,.35,9,"#68442f");
+ box(root,-34,1.2,29.85,2.1,2.4,.15,"#5b3928");
+ box(root,-34,4.8,34,1.2,2.4,1.2,"#9d754d");
+ for(const x of [-40,-28])box(root,x,2.5,39,.2,5,.2,"#6c5038");
+
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4;
+  sphere(root,19+Math.cos(a)*2,.35,34+Math.sin(a)*2,.55,"#77736c");
+ }
+ cyl(root,19,.65,34,.55,.7,.35,"#ed8b32");
+ mesh(root,new THREE.ConeGeometry(.55,1.7,7),"#ffd05a",19,1.7,34);
+
+ // Simple low-poly forest wildlife.
+ function forestAnimal(kind,x,z,color){
+  const a=group(root,x,0,z);
+  const small=kind==="rabbit";
+  const body=sphere(a,0,small?.55:.9,0,small?.48:.85,color);
+  body.scale.set(1,.72,.58);
+  sphere(a,0,small?1.05:1.55,.48,small?.28:.38,color);
+  for(const sx of [-1,1]){
+   box(a,sx*.25,.32,0,.16,.65,.18,color);
+   sphere(a,sx*.16,small?1.45:1.85,.63,.09,"#222b2b");
+   if(kind==="deer"){
+    cyl(a,sx*.2,2.05,.45,.045,.06,.7,"#a77a4d");
+    cyl(a,sx*.43,2.28,.45,.035,.04,.45,"#a77a4d");
+   }
+  }
+ }
+ forestAnimal("deer",-23,19,"#b77c49");
+ forestAnimal("deer",-29,24,"#c58b55");
+ forestAnimal("rabbit",24,18,"#d9d0bd");
+ forestAnimal("rabbit",29,22,"#b9b0a1");
+ forestAnimal("monkey",35,-2,"#8d5839");
+
+ root.userData.sceneLocations={
+  waterfall:{name:"Great jungle waterfall",x:0,z:-30,shot:"waterfall reveal"},
+  river:{name:"Forest river",x:0,z:-12,shot:"riverside conversation"},
+  woodenBridge:{name:"Wooden bridge",x:0,z:-12,shot:"bridge crossing"},
+  cave:{name:"Hidden cave",x:28,z:-30,shot:"cave exploration"},
+  forestTrail:{name:"Central forest trail",x:0,z:18,shot:"walking tracking shot"},
+  rangerHut:{name:"Ranger hut",x:-34,z:34,shot:"forest ranger scene"},
+  campsite:{name:"Forest campsite",x:19,z:34,shot:"campfire storytelling"},
+  deerClearing:{name:"Deer clearing",x:-25,z:22,shot:"wildlife encounter"},
+  rabbitClearing:{name:"Rabbit clearing",x:26,z:20,shot:"animal interaction"}
+ };
+}
+
+
+
+
+if(kind==="railway"){
+ // INDIAN CARTOON RAILWAY STATION.
+ const R=(x,y,z,w,h,d,c)=>box(root,x,y,z,w,h,d,c);
+
+ // Ground, station approach and platforms.
+ R(0,-.05,0,112,.2,100,0x879b70);
+ R(0,.08,-39,72,.16,12,0x777c80);
+ for(const z of [-13,13,38]){
+  R(0,.32,z,94,.55,9,0xb9b6ad);
+  R(0,.63,z-4.1,94,.12,.25,0xe4d8a7);
+  for(let x=-43;x<=43;x+=8){
+   R(x,.7,z,1.1,.12,.7,0x77736c);
+   R(x,1.05,z,2.4,.12,.45,0x805e43);
+  }
+ }
+
+ // Three railway tracks with sleepers and steel rails.
+ for(const z of [-6,6,31]){
+  R(0,.16,z,104,.2,5,0x77716a);
+  for(let x=-49;x<=49;x+=3.5){
+   R(x,.32,z,1.15,.18,5.2,0x554b43);
+  }
+  for(const dz of [-1.1,1.1]){
+   R(0,.52,z+dz,106,.22,.22,0x606d76);
+  }
+ }
+
+ // Station building and open-front passenger facilities.
+ R(0,.45,-27,74,.9,15,0xb9c8cf);
+ R(0,5.1,-34,74,9,1,0xf1eee3);
+ R(-36,4.8,-27,1,8,14,0xf1eee3);
+ R(36,4.8,-27,1,8,14,0xf1eee3);
+ R(0,9.7,-27,77,.8,17,0x3c607a);
+ R(0,2.6,-34.7,22,3.1,.35,0x285c78);
+ R(0,2.7,-34.4,2.2,2.2,.2,0xf2eee3);
+ R(0,2.7,-34.2,.55,1.5,.2,0xd94b43);
+
+ // Ticket booking counter and glass windows.
+ R(-25,1.5,-23,12,2.2,1.2,0x987452);
+ for(let x of [-29,-25,-21]){
+  R(x,3,-23.5,2.5,1.2,.15,0x72b6d0);
+  R(x,2.2,-22.7,2.5,.15,1,0x5a483b);
+ }
+ // Waiting hall seating.
+ for(let x of [-13,-7,-1,5]){
+  R(x,1.1,-23,3.2,.35,1.1,0x76533e);
+  R(x,1.9,-23.4,3.2,1.4,.25,0x4c6c80);
+ }
+ // Station master office.
+ R(20,1.5,-24,11,2.2,1.1,0x8d704f);
+ R(20,3.2,-24,7,1.1,.15,0x75b6cf);
+ // Station clock and signboard.
+ R(0,7,-35,8,2.1,.3,0x234a65);
+ R(0,7,-34.7,5.6,1.2,.15,0xe9e8d9);
+ R(-33,7,-34,4,.7,.3,0x315d79);
+ R(33,7,-34,4,.7,.3,0x315d79);
+
+ // Foot overbridge, stairs and support pillars.
+ R(0,8,18,72,1.1,3,0x537b91);
+ R(0,9,16.3,72,.3,.25,0xe7e5db);
+ R(0,9,19.7,72,.3,.25,0xe7e5db);
+ for(const x of [-30,30]){
+  R(x,4,18,1,8,1,0x657b88);
+  for(let i=0;i<8;i++){
+   R(x+(x<0?i*.8:-i*.8),.6+i*.65,12+i*.8,2.4,.25,1.5,0x8d9699);
+  }
+ }
+
+ // Passenger train: locomotive plus four coaches.
+ function coach(x,z,color=0xd9e2e7){
+  R(x,2.3,z,11,3.4,4,color);
+  R(x,4.1,z,10.6,.35,4,0x315b78);
+  R(x,1.9,z-2.08,10,.95,.12,0x76b7d0);
+  R(x,1.9,z+2.08,10,.95,.12,0x76b7d0);
+  for(let dx of [-3.7,0,3.7]){
+   R(x+dx,2.8,z-2.12,1.3,1.1,.12,0x273f50);
+   R(x+dx,2.8,z+2.12,1.3,1.1,.12,0x273f50);
+  }
+  for(let dx of [-3.5,3.5]){
+   R(x+dx,0.85,z-1.6,1.3,.75,.65,0x30363a);
+   R(x+dx,0.85,z+1.6,1.3,.75,.65,0x30363a);
+  }
+ }
+ // Locomotive.
+ R(-24,2.5,0,12,4.2,4.5,0x287b68);
+ R(-24,4.8,0,7,1.3,4.4,0xe4e5dc);
+ R(-24,2.5,-2.3,5,1.5,.2,0x78c5df);
+ R(-24,2.5,2.3,5,1.5,.2,0x78c5df);
+ R(-18,1.8,0,1.2,1.2,4.7,0xd7d7d0);
+ R(-24,4.9,0,2,.3,1,0xf0d35a);
+ for(let x of [-28,-21]){
+  R(x,.85,-1.7,1.5,.8,.7,0x30363a);
+  R(x,.85,1.7,1.5,.8,.7,0x30363a);
+ }
+ coach(-10,0,0xd9e2e7);
+ coach(2,0,0xe0e5e8);
+ coach(14,0,0xd9e2e7);
+
+ // Railway signal posts and signal lights.
+ for(const x of [-40,40]){
+  R(x,4,-5,.35,8,.35,0x454b50);
+  R(x,7,-5,1.8,2.5,.6,0x30383d);
+  R(x,7.6,-4.65,.65,.55,.2,0x39bd70);
+  R(x,6.7,-4.65,.65,.55,.2,0xe3b53b);
+  R(x,5.8,-4.65,.65,.55,.2,0xd84d45);
+ }
+
+ // Benches, lamps, bins and platform shelters.
+ for(const z of [-13,13,38]){
+  R(-25,3,z,24,.3,4,0x426e89);
+  for(const x of [-35,-15,5,25]){
+   R(x,1,z+2.5,2.8,.35,.8,0x76543e);
+   R(x,3,z+2.5,.25,4,.25,0x5a6063);
+   R(x,5,z+2.5,1.4,.25,1.4,0xe9dca8);
+  }
+ }
+ for(const x of [-43,-28,28,43]){
+  R(x,1.5,25,1,3,1,0x52715d);
+  R(x,3.5,25,2.5,1,2.5,0x3e8050);
+ }
+
+ // Cartoon railway staff, passengers and vendors.
+ function railwayNPC(x,z,uniform=0x456f91){
+  const p=group(root);
+  box(p,0,1.15,0,.85,1.8,.55,uniform);
+  box(p,0,2.35,0,.85,.85,.75,0xd6a27c);
+  box(p,-.2,.35,0,.22,.7,.25,0x303b4a);
+  box(p,.2,.35,0,.22,.7,.25,0x303b4a);
+  box(p,-.48,1.1,0,.22,.8,.24,uniform);
+  box(p,.48,1.1,0,.22,.8,.24,uniform);
+  p.position.set(x,0,z);
+ }
+ railwayNPC(-30,12,0x345b79);
+ railwayNPC(-24,12,0x345b79);
+ railwayNPC(-10,-12,0x9b6847);
+ railwayNPC(0,-12,0x8c4f45);
+ railwayNPC(12,12,0x456f91);
+ railwayNPC(25,12,0x8c4f45);
+ railwayNPC(31,37,0x345b79);
+ railwayNPC(-34,-20,0x8d6847);
+
+ // Vendor cart.
+ R(28,1.1,-20,5,1.5,3,0x9b6741);
+ R(28,2,-20,5,.3,3,0xd5a34f);
+ for(let x of [26,30]) R(x,.5,-21.5,.8,.8,.5,0x30363a);
+
+ root.userData.sceneLocations={
+  station_entrance:{name:"Main station entrance",x:0,z:-35},
+  ticket_counter:{name:"Ticket booking counter",x:-25,z:-23},
+  waiting_hall:{name:"Passenger waiting hall",x:-7,z:-23},
+  station_master:{name:"Station master office",x:20,z:-24},
+  platform_one:{name:"Platform one",x:-20,z:-13},
+  platform_two:{name:"Platform two",x:15,z:13},
+  platform_three:{name:"Platform three",x:0,z:38},
+  train_engine:{name:"Passenger train engine",x:-24,z:0},
+  train_coaches:{name:"Passenger train coaches",x:8,z:0},
+  foot_overbridge:{name:"Foot overbridge",x:0,z:18},
+  railway_signals:{name:"Railway signal area",x:40,z:-5},
+  food_vendor:{name:"Platform food vendor",x:28,z:-20}
+ };
+}
+
+if(kind==="hospital"){
+ // HOSPITAL CAMPUS: open-front professional cartoon medical complex.
+ const H=(x,y,z,w,h,d,c)=>box(root,x,y,z,w,h,d,c);
+ const white=0xf0f3f5,blue=0x75b9d8,dark=0x34536a,red=0xd74747;
+ H(0,-0.02,0,104,0.18,92,0x8caa79);
+
+ // Campus roads, parking and walking paths.
+ H(0,0.08,31,88,0.12,13,0x777d82);
+ H(-34,0.12,15,20,0.14,34,0x777d82);
+ H(30,0.12,15,18,0.14,34,0x777d82);
+ for(let i=0;i<5;i++) H(-38+i*4,0.2,31,0.12,0.04,8,0xe9e9e9);
+ H(0,0.16,22,34,0.12,8,0xd8d5ca);
+
+ // Main hospital building: open front so rooms and furniture remain visible.
+ H(0,0.3,-10,54,0.6,34,0xb8c6ce);
+ H(0,5.1,-26,54,9.5,1.2,white);
+ H(-26.5,5.1,-9,1.2,9.5,35,white);
+ H(26.5,5.1,-9,1.2,9.5,35,white);
+ H(0,9.9,-9,56,0.8,37,0x537f9b);
+ H(0,0.8,-9,8,1.5,1.1,blue);
+ H(0,2.3,-26.8,12,3.2,0.35,0x315b75);
+ H(0,2.4,-26.55,2.2,2.2,0.18,white);
+ H(0,2.4,-26.3,0.65,1.6,0.2,red);
+
+ // Internal partitions: reception, OPD, ICU, OT, wards and laboratory.
+ H(-13,2.2,-9,0.35,4.2,32,white);
+ H(13,2.2,-9,0.35,4.2,32,white);
+ H(0,2.2,-17,26,4.2,0.35,white);
+ H(-13,2.2,0,26,4.2,0.35,white);
+ H(13,2.2,0,26,4.2,0.35,white);
+ H(0,2.2,7,54,4.2,0.35,white);
+ H(-7,2.2,-8,0.25,4.2,17,white);
+ H(7,2.2,-8,0.25,4.2,17,white);
+
+ // Reception desk and waiting area.
+ H(-19,1.1,-3,9,1.5,1.5,0x916e52);
+ for(let i=0;i<4;i++) H(-22+i*3,0.7,4,1.7,0.8,1.2,0x466b83);
+ H(-20,2.8,-15,8,0.35,0.25,blue);
+
+ // OPD consultation desks and examination beds.
+ for(const x of [-20,-15,16,21]){
+  H(x,0.8,-12,3.2,1.2,1.6,0x98704f);
+  H(x,0.65,-5,2.2,0.9,4,white);
+  H(x,1.35,-5,2.2,0.15,4,blue);
+ }
+
+ // ICU monitors and patient beds.
+ for(let i=0;i<3;i++){
+  const x=15+i*4;
+  H(x,0.7,-13,3.2,0.7,5,white);
+  H(x,1.2,-13,3.2,0.18,5,blue);
+  H(x,2.4,-15,1.2,1.8,0.25,0x34434c);
+  H(x,2.5,-15,0.7,0.7,0.2,0x48b9a1);
+ }
+
+ // Operation theatre: green floor, operating table and equipment.
+ H(-19,0.22,3,11,0.12,6,0x6eaa91);
+ H(-19,0.85,3,3.8,0.7,2.4,white);
+ H(-19,1.3,3,2.6,0.2,1.8,0x9ac7b7);
+ H(-23,1.4,1,1.2,2.4,1,0x536a78);
+ H(-23,2.8,1,1.5,0.3,1.2,0x68b5c0);
+
+ // Ward beds, pillows, bedside tables.
+ for(let i=0;i<4;i++){
+  const x=-22+i*4.5;
+  H(x,0.7,12,3.2,0.65,5,white);
+  H(x,1.12,12,3.1,0.16,4.8,0x7caed0);
+  H(x,1.2,10.1,1.5,0.3,1,white);
+  H(x+1.7,0.55,9,0.8,1,0.8,0x98704f);
+ }
+
+ // Pharmacy counter, medicine shelves and laboratory tables.
+ H(19,1,3,8,1.5,1.5,0x8a674b);
+ for(let i=0;i<4;i++){
+  H(16+i*2,2.5,5,1.2,2.2,0.4,0xd8e3e8);
+  H(16+i*2,2.5,5.25,0.55,0.65,0.15,0x72b7a0);
+ }
+ H(19,0.9,12,8,1.3,2,white);
+ H(19,1.7,12,5,0.2,1.2,blue);
+ for(let i=0;i<3;i++) H(15+i*3,1.1,15,1,1.5,1,0x8b9da7);
+
+ // Emergency department and ambulance bay.
+ H(-37,0.3,-13,19,0.6,24,0xb8c6ce);
+ H(-37,4,-24,19,7,1,white);
+ H(-37,2.1,-24.7,8,2.2,0.3,red);
+ H(-37,0.8,-3,19,0.15,2,0xd6dce0);
+ function ambulance(x,z){
+  H(x,1.5,z,9,2.5,4,white);
+  H(x-1,2.8,z,3,1.1,3.8,white);
+  H(x+1.8,2.1,z-2.08,2.5,1.1,0x79c7e5);
+  H(x,1.7,z-2.15,1.2,1.4,0xd74747);
+  H(x,1.8,z-2.3,0.35,1.8,white);
+  H(x,1.8,z-2.3,1.8,0.35,white);
+  for(const dx of [-2.8,2.8]) H(x+dx,0.45,z-1.6,1.1,0.9,0x30363b);
+  H(x,2.9,z,2.5,0.25,0xd74747);
+ }
+ ambulance(-38,18);
+ ambulance(-27,18);
+
+ // Outdoor benches, trees and campus lamps.
+ for(const x of [-44,44]){
+  for(const z of [-25,-5,15]){
+   H(x,1.3,z,1.1,2.6,1.1,0x76563c);
+   H(x,3.2,z,4.2,2.8,4.2,0x3e8650);
+  }
+ }
+ for(const x of [-12,12,35]) H(x,2,35,0.35,4,0.35,0x40474b);
+
+ // Cartoon doctors, nurses, patients and security staff.
+ function medicalNPC(x,z,uniform=0xffffff){
+  H(x,1.15,z,0.85,1.8,0.55,uniform);
+  H(x,2.35,z,0.85,0.85,0.75,0xd6a27c);
+  H(x,0.35,z-0.12,0.3,0.7,0x34414a);
+  H(x,0.35,z+0.12,0.3,0.7,0x34414a);
+  H(x-0.58,1.2,z,0.28,1.1,uniform);
+  H(x+0.58,1.2,z,0.28,1.1,uniform);
+ }
+ medicalNPC(-18,-2,0xffffff);
+ medicalNPC(-15,-2,0x75b9d8);
+ medicalNPC(16,-3,0xffffff);
+ medicalNPC(21,-3,0x75b9d8);
+ medicalNPC(-20,13,0xffffff);
+ medicalNPC(-34,5,0x466b83);
+ medicalNPC(-35,24,0xffffff);
+ medicalNPC(4,4,0xe7d8c6);
+
+ root.userData.sceneLocations={
+  emergency:{name:"Emergency entrance",x:-37,z:-13},
+  reception:{name:"Hospital reception",x:-19,z:-3},
+  waiting_area:{name:"Patient waiting area",x:-18,z:4},
+  opd:{name:"OPD consultation rooms",x:-19,z:-12},
+  icu:{name:"ICU beds and monitors",x:18,z:-13},
+  operation_theatre:{name:"Operation theatre",x:-19,z:3},
+  general_ward:{name:"General patient ward",x:-16,z:12},
+  pharmacy:{name:"Hospital pharmacy",x:19,z:3},
+  laboratory:{name:"Medical laboratory",x:19,z:12},
+  ambulance_bay:{name:"Ambulance parking",x:-37,z:18},
+  campus_gate:{name:"Hospital campus road",x:0,z:31}
+ };
+}
+
+if(kind==="police"){
+ // PROFESSIONAL CARTOON POLICE CAMPUS
+ const ground=box(root,0,-.35,0,66,.5,66,0x78936b);
+ box(root,0,-.04,0,64,.12,64,0x829b70);
+
+ // Main approach road and markings
+ box(root,0,.03,-25,60,.12,10,0x343b43);
+ for(let x=-27;x<=27;x+=9)box(root,.0+x,.11,-25,4,.025,.18,0xf4e7a1);
+ box(root,0,.08,-17,18,.12,5,0x555c62);
+ for(let x=-7;x<=7;x+=7)box(root,x,.16,-17,.18,.025,3,0xe7e7e7);
+
+ // Boundary walls, entrance pillars and gate
+ box(root,-30,1.5,0,.8,3,60,0xd5d2c6);
+ box(root,30,1.5,0,.8,3,60,0xd5d2c6);
+ box(root,0,1.5,30,60,3,.8,0xd5d2c6);
+ box(root,-9,2,-29,1,4,1,0xc7c5ba);
+ box(root,9,2,-29,1,4,1,0xc7c5ba);
+ box(root,0,3.7,-29,19,.5,1.1,0x244c76);
+ box(root,0,4,-29,13,.08,.08,0xf6f2df);
+
+ // Police station foundation and accessible interior
+ box(root,0,.15,1,27,.5,18,0xaaa69b);
+ box(root,0,5,9,27,10,.5,0xe9dfc9);
+ box(root,-13.25,5,1,.5,10,16,0xe9dfc9);
+ box(root,13.25,5,1,.5,10,16,0xe9dfc9);
+ box(root,-6.5,5,-7,14,.5,.5,0xe9dfc9);
+ box(root,6.5,5,-7,14,.5,.5,0xe9dfc9);
+ box(root,0,10,1,27,.5,18,0x315a80);
+
+ // Exterior front facade, pillars and signboard
+ box(root,0,4.2,-8,26,7,.45,0xd7e4e7);
+ box(root,0,4.5,-8.3,15,1.5,.18,0x214b70);
+ box(root,0,4.55,-8.42,12,.12,.05,0xffffff);
+ for(let x=-11;x<=11;x+=5.5){
+   box(root,x,3.5,-8.65,.35,6.5,.4,0xf2f0e8);
+ }
+ box(root,-7,3,-8.7,3,3,.12,0x8bc4dc);
+ box(root,7,3,-8.7,3,3,.12,0x8bc4dc);
+
+ // Reception desk and visitor seating
+ box(root,-8,1.1,-3.8,7,1.5,1.4,0x70472f);
+ box(root,-8,1.9,-3.8,7,.18,1.5,0x34251e);
+ box(root,-8,2.3,-4.1,1.1,.65,.12,0x253b4d);
+ for(let x=-11;x<=-5;x+=2.5){
+   box(root,x,.7,-1.3,1.1,.35,.9,0x315a80);
+   box(root,x,1.1,-1.3,.9,.8,.18,0x315a80);
+ }
+ box(root,-9,3.5,-6.6,3,1.3,.15,0x244b70);
+
+ // Inspector cabin: desk, chair, files and computer
+ box(root,8,1.1,-3.8,6,1.4,1.5,0x70452e);
+ box(root,8,1.85,-3.8,6,.16,1.5,0x38261e);
+ box(root,8,2.5,-4.2,1.2,.9,.15,0x182a3c);
+ box(root,8,2.2,-4.1,1,.08,.5,0x4d9ba8);
+ box(root,10.5,.9,-1.7,1.2,1.3,1,0x283b50);
+ for(let x=6;x<=11;x+=1.5){
+   box(root,x,1.1,6,1,.3,.7,0x806043);
+   box(root,x,2,6,.9,1.5,.15,0x6d5139);
+ }
+
+ // Investigation room and evidence boards
+ box(root,-8,1.1,3.2,6,1.3,1.4,0x664832);
+ box(root,-8,1.85,3.2,6,.16,1.5,0x34251e);
+ box(root,-8,4,8.65,7,2,.15,0x8d664a);
+ for(let x=-10;x<=-6;x+=2){
+   box(root,x,4,8.5,1.1,1.2,.08,0xe4d7b8);
+ }
+ for(let x=-11;x<=-5;x+=2){
+   box(root,x,2.2,5.2,.9,1.1,.7,0x5b4939);
+ }
+
+ // Interrogation room with table and two chairs
+ box(root,8,1,3.1,5,1,2,0x51433b);
+ box(root,8,1.55,3.1,5,.16,2,0x302c2a);
+ box(root,5.8,1,1,1,.3,1,0x31516c);
+ box(root,5.8,1.8,1,.9,1.4,.18,0x31516c);
+ box(root,10.2,1,1,1,.3,1,0x704b39);
+ box(root,10.2,1.8,1,.9,1.4,.18,0x704b39);
+ box(root,8,4,8.65,4,2,.12,0x374b59);
+
+ // Lockup cells: reinforced walls and visible bars
+ box(root,-9,.4,12,7,.4,5,0x777b7e);
+ box(root,-12,2.4,12,.3,4,5,0x9b9da0);
+ box(root,-6,2.4,12,.3,4,5,0x9b9da0);
+ box(root,-9,2.4,14.4,6,.4,.3,0x9b9da0);
+ for(let x=-11.5;x<=-6.5;x+=.65){
+   cyl(root,x,2.3,9.55,.055,.055,3.8,0x555b60);
+ }
+ box(root,-9,1,12,2.5,.3,1.1,0x8b8c89);
+ box(root,-9,2.2,14.55,2,.16,.1,0x313d4a);
+ box(root,-9,3,14.55,1.4,.7,.1,0x243e52);
+
+ // Second lockup compartment
+ box(root,-1,.4,12,6,.4,5,0x777b7e);
+ box(root,-3.8,2.4,12,.25,4,5,0x9b9da0);
+ box(root,1.8,2.4,12,.25,4,5,0x9b9da0);
+ for(let x=-3.3;x<=1.3;x+=.65)cyl(root,x,2.3,9.55,.05,.05,3.8,0x555b60);
+ box(root,-1,1,12,2.3,.3,1,0x8b8c89);
+
+ // Evidence storage room: racks and sealed boxes
+ for(let z=1;z<=7;z+=2){
+   box(root,11,2.2,z,1.2,3.8,.35,0x60452f);
+   for(let y=1;y<=3.5;y+=1.1){
+     box(root,11,y,z-.22,1.4,.12,.65,0x9b7651);
+     box(root,10.8,y+.35,z-.2,.55,.55,.5,0xb58b55);
+   }
+ }
+
+ // CCTV control room: console and monitor wall
+ box(root,0,1,3,4,1.2,1.2,0x34414d);
+ for(let x=-1.2;x<=1.2;x+=1.2){
+   box(root,x,4,8.65,1,.9,.12,0x172b3d);
+   box(root,x,4,8.55,.8,.65,.06,0x4b9ca4);
+ }
+ box(root,0,2.3,2.2,1.4,.9,.12,0x243b4d);
+
+ // Staff room and lockers
+ for(let x=-2;x<=3;x+=1.5){
+   box(root,x,1,6,1.1,.3,.8,0x34536c);
+   box(root,x,1.8,6,1,.9,.15,0x34536c);
+ }
+ box(root,3,2,2,1.2,3,.5,0x8b9298);
+
+ // Roof water tank and flag pole
+ box(root,0,10.4,1,27,.3,18,0x315a80);
+ cyl(root,10,12,6,.9,.9,2.5,0x477b9a);
+ cyl(root,10,13.5,6,.06,.06,3,0x92999c);
+ box(root,11.2,14.1,6,2,.8,.08,0x244d75);
+
+ // Police jeep with windshield, bumper and four wheels
+ function policeVehicle(x,z){
+   box(root,x,.9,z,5,1.3,2.4,0xd9e2df);
+   box(root,x,1.9,z,2.8,1.1,2.1,0xf1f0e6);
+   box(root,x,2.5,z,1.1,.3,1.4,0x263f58);
+   box(root,x,1.5,z-1.23,1.6,.65,.08,0x8bc1d4);
+   box(root,x,1.5,z+1.23,1.6,.65,.08,0x8bc1d4);
+   box(root,x,2.55,z,1.2,.18,.35,0xd52e36);
+   box(root,x,2.7,z,1.2,.12,.35,0x315baf);
+   for(const dx of [-1.6,1.6])for(const dz of [-1,1])
+     cyl(root,x+dx,.55,z+dz,.48,.48,.3,0x202326).rotation.z=Math.PI/2;
+   box(root,x,1.1,z-1.27,1.2,.25,.12,0x233b51);
+ }
+ policeVehicle(-17,-20);
+ policeVehicle(17,-20);
+
+ // Police motorcycles
+ function policeBike(x,z){
+   for(const dx of [-.85,.85])
+     mesh(root,new THREE.TorusGeometry(.48,.12,8,18),0x202326,x+dx,.55,z);
+   box(root,x,.95,z,1.3,.3,.55,0x243f55);
+   box(root,x,1.25,z,1,.55,.4,0x263b4b);
+   cyl(root,x,1.55,z,.07,.07,1.1,0x9ba5a9);
+   box(root,x,1.75,z-.15,.8,.12,.08,0x30383d);
+ }
+ policeBike(-22,-13);
+ policeBike(22,-13);
+
+ // Cartoon officer / citizen NPCs
+ function policeNPC(x,z,uniform=0x244c78){
+   const p=group(root,x,0,z);
+   cyl(p,0,1.05,0,.36,.38,1.25,uniform);
+   sphere(p,0,2,0,.43,0xd9a477);
+   sphere(p,0,2.5,0,.47,0x26313a);
+   box(p,0,2.58,0,.95,.12,.55,0x244c78);
+   box(p,-.22,.35,0,.22,.7,.25,0x303b4a);
+   box(p,.22,.35,0,.22,.7,.25,0x303b4a);
+   box(p,-.48,1.1,0,.22,.8,.24,uniform);
+   box(p,.48,1.1,0,.22,.8,.24,uniform);
+   box(p,0,1.35,.37,.18,.18,.05,0xf2cf52);
+   return p;
+ }
+ policeNPC(-4,-3);
+ policeNPC(4,-3);
+ policeNPC(-15,-16);
+ policeNPC(13,-16);
+ policeNPC(3,6,0x6a493c);
+ policeNPC(-2,6,0x6a493c);
+
+ // Visitor waiting shelter and benches
+ box(root,0,2,-15,10,.25,4,0x315a80);
+ for(let x of [-4.5,4.5])box(root,x,1,-15,.25,2,.25,0x9a9b96);
+ for(let x of [-3,0,3]){
+   box(root,x,.7,-12,2,.3,.65,0x805d43);
+ }
+
+ // Trees, lamps and campus landscaping
+ for(const [x,z] of [[-25,-8],[25,-8],[-24,10],[24,10],[-20,23],[20,23]]){
+   tree(root,x,z,1.1);
+   cyl(root,x,3.8,z,.09,.12,7,0x4c4b43);
+   sphere(root,x,7.2,z,1.3,0x4e8751);
+ }
+ for(const x of [-24,24,-14,14]){
+   cyl(root,x,3,-20,.12,.12,6,0x50545a);
+   sphere(root,x,6.1,-20,.38,0xffe4a1);
+ }
+
+ // Police station name and map activity locations
+ root.userData.sceneLocations={
+   station_entrance:{x:0,z:-10},
+   reception:{x:-8,z:-3},
+   inspector_cabin:{x:8,z:-3},
+   investigation_room:{x:-8,z:3},
+   interrogation_room:{x:8,z:3},
+   lockup:{x:-9,z:12},
+   second_lockup:{x:-1,z:12},
+   evidence_room:{x:11,z:4},
+   cctv_control:{x:0,z:3},
+   staff_room:{x:2,z:6},
+   police_parking:{x:-17,z:-20},
+   police_motorcycles:{x:-22,z:-13},
+   visitor_waiting:{x:0,z:-15},
+   campus_gate:{x:0,z:-27}
+ };
+}
+
+if(kind!=="village")createAmbientLife(root,kind);
+
+if(kind==="newvillage"){
+ // LARGE INDIAN VILLAGE - curved road and varied architecture.
+
+ // S-shaped road made from connected segments.
+ const path=[];
+ for(let i=0;i<=24;i++){
+  const t=i/24;
+  path.push({x:19*Math.sin(t*Math.PI*1.55),z:-56+t*112});
+ }
+ for(let i=0;i<path.length-1;i++){
+  const a=path[i],b=path[i+1];
+  const dx=b.x-a.x,dz=b.z-a.z;
+  const len=Math.sqrt(dx*dx+dz*dz);
+  const road=box(root,(a.x+b.x)/2,.035,(a.z+b.z)/2,6,.09,len+1.1,"#756e65");
+  road.rotation.y=Math.atan2(dx,dz);
+  const marking=box(root,(a.x+b.x)/2,.09,(a.z+b.z)/2,.13,.025,len*.48,"#f1dfad");
+  marking.rotation.y=Math.atan2(dx,dz);
+ }
+
+ // Different houses: one, two and three floors.
+ function villageHouse(x,z,w,d,floors,wall,roof,style){
+  const fh=3.25;
+  for(let f=0;f<floors;f++){
+   const y=.12+fh*f+fh/2;
+   box(root,x,y,z,w,fh,d,wall);
+   // Front door and windows.
+   box(root,x,y*.0+1.15+fh*f,z+d/2+.07,1.25,2.3,.15,"#70432e");
+   for(const side of [-1,1]){
+    box(root,x+side*w*.29,2.05+fh*f,z+d/2+.09,1.15,1.05,.16,"#80c9df");
+    box(root,x+side*w*.29,2.05+fh*f,z+d/2+.19,.09,1.1,.08,"#eee1c6");
+    box(root,x+side*w*.29,2.05+fh*f,z+d/2+.19,1.2,.09,.08,"#eee1c6");
+   }
+   // Floor slabs and balconies on taller homes.
+   if(f>0){
+    box(root,x,fh*f+.18,z,w+.35,.2,d+.35,"#b8a38a");
+    box(root,x,fh*f+1.25,z+d/2+.38,w*.58,.16,.8,"#a98c70");
+    box(root,x,fh*f+1.75,z+d/2+.75,w*.58,.12,.12,"#e4d2b5");
+   }
+  }
+
+  const top=.12+fh*floors;
+  if(style==="flat"){
+   box(root,x,top+.15,z,w+.7,.35,d+.7,roof);
+   // Parapet walls.
+   box(root,x,top+.55,z-d/2,w+.5,.7,.18,wall);
+   box(root,x,top+.55,z+d/2,w+.5,.7,.18,wall);
+   box(root,x-w/2,top+.55,z,.18,.7,d,wall);
+   box(root,x+w/2,top+.55,z,.18,.7,d,wall);
+  }else{
+   // Correctly sloping tiled roof: both sides rise toward the ridge.
+   const half=w*.56;
+   const left=box(root,x-w*.25,top+.5,z,half,.38,d+.8,roof);
+   left.rotation.z=.48;
+   const right=box(root,x+w*.25,top+.5,z,half,.38,d+.8,roof);
+   right.rotation.z=-.48;
+   box(root,x,top+.92,z,.25,.22,d+.9,"#75452f");
+  }
+ }
+
+ villageHouse(-39,-38,9,8,1,"#e8bd83","#a94f38","sloped");
+ villageHouse(39,-36,10,9,2,"#e4d0a2","#9a563d","sloped");
+ villageHouse(-39,-10,10,9,3,"#d9b2a1","#81536b","flat");
+ villageHouse(40,-7,9,8,1,"#b9d2a9","#537c4e","sloped");
+ villageHouse(-39,18,11,9,2,"#e9d6ae","#a85c3f","flat");
+ villageHouse(39,21,10,9,3,"#b8c8e8","#596a9b","flat");
+ villageHouse(-23,45,8,8,1,"#d8b88b","#945b3d","sloped");
+ villageHouse(25,46,9,8,2,"#c4d6b5","#657d55","sloped");
+
+ // Big green trees around the village.
+ for(const [x,z,sc] of [
+  [-53,-52,1.5],[-52,-32,1.7],[-54,-5,1.6],[-53,24,1.8],[-51,48,1.6],
+  [53,-50,1.7],[52,-27,1.8],[54,0,1.7],[52,27,1.9],[52,50,1.6],
+  [-24,-54,1.5],[0,-53,1.7],[25,-53,1.6],
+  [-25,55,1.6],[0,55,1.8],[25,55,1.6],
+  [-32,7,1.35],[32,10,1.35],[-31,35,1.4],[32,37,1.4]
+ ]) tree(root,x,z,sc);
+
+ // Large village pond.
+ const pond=mesh(root,new THREE.CylinderGeometry(9,9,.2,32),"#369bb8",-24,.04,5);
+ pond.scale.set(1.55,1,1);
+ // Muddy pond bank.
+ const bank=mesh(root,new THREE.CylinderGeometry(10.5,10.5,.16,32),"#9b8057",-24,-.04,5);
+ bank.scale.set(1.5,1,1);
+ // Small bridge.
+ box(root,-24,.35,17,7,.35,2.5,"#98704b");
+ for(let i=0;i<8;i++)box(root,-27+i*.85,.8,15.8,.12,.9,.12,"#76543b");
+
+ // Paddy fields and crop rows.
+ for(const [fx,fz] of [[-29,-55],[29,-55],[-29,55],[30,55]]){
+  box(root,fx,.02,fz,17,.12,12,"#80603c");
+  for(let r=0;r<5;r++){
+   for(let c=0;c<9;c++){
+    const x=fx-7+c*1.7,z=fz-4+r*1.8;
+    box(root,x,.25,z,.12,.42,.12,"#4b8138");
+    sphere(root,x,.48,z,.3,"#78ae43");
+   }
+  }
+ }
+
+ // Cattle shed.
+ box(root,0,1.6,48,12,3.2,7,"#b99b70");
+ box(root,0,3.35,48,13,.35,8,"#89513a");
+ for(let x=-5;x<=5;x+=2.5)box(root,x,1.4,44.5,.18,2.8,.18,"#78563b");
+ // Hay stacks.
+ for(const [x,z] of [[-8,43],[8,42],[-10,50],[10,51]]){
+  const hay=mesh(root,new THREE.ConeGeometry(1.8,2.8,8),"#d2a344",x,1.35,z);
+ }
+
+ // Village temple with tower.
+ box(root,0,1.7,-48,10,3.4,8,"#e7d4ad");
+ box(root,0,3.55,-48,12,.4,10,"#b65b42");
+ const tower=mesh(root,new THREE.ConeGeometry(3,7,8),"#c77b45",0,7,-48);
+ box(root,0,1.1,-43.8,1.5,2.2,.15,"#70442f");
+
+ // Grocery shop and bus shelter.
+ box(root,-9,1.5,-47,8,3,6,"#d7b77e");
+ box(root,-9,3.15,-47,9,.3,7,"#a34e37");
+ box(root,-9,1.7,-43.85,5,1.2,.15,"#8d5837");
+ box(root,11,1.2,-47,8,2.4,4,"#b9a17c");
+ box(root,11,2.55,-47,9,.25,5,"#806c54");
+
+ // Village well and hand pump.
+ const well=mesh(root,new THREE.CylinderGeometry(1.4,1.6,1.4,12),"#aaa49a",0,.7,29);
+ mesh(root,new THREE.CylinderGeometry(1.7,1.7,.2,12),"#d0c4a9",0,1.45,29);
+ box(root,4,1.2,29,.2,2.4,.2,"#555c5a");
+ box(root,4.6,2.1,29,1.2,.16,.16,"#555c5a");
+ box(root,4.9,1.4,29,.12,1.4,.12,"#555c5a");
+
+ // Boundary fences and roadside lights.
+ for(let z=-52;z<=52;z+=3){
+  box(root,-47,.65,z,.14,1.3,.14,"#876342");
+  box(root,47,.65,z,.14,1.3,.14,"#876342");
+ }
+ for(const z of [-40,-20,0,20,40]){
+  for(const x of [-8,8]){
+   box(root,x,3.2,z,.16,6.4,.16,"#514d43");
+   box(root,x,6.5,z,.8,.3,.8,"#f5d98c");
+  }
+ }
+}
+
+if(kind==="newvillage"){
+ root.userData.sceneLocations={
+  road:{name:"Curved S-shaped village road",x:0,z:0,shot:"follow travelling characters along the curved road"},
+  pond:{name:"Large village pond and bridge",x:-24,z:5,shot:"wide establishing shot, people near water"},
+  temple:{name:"Village temple",x:0,z:-48,shot:"temple entrance and prayer scene"},
+  grocery:{name:"Village grocery shop",x:-9,z:-47,shot:"shopkeeper and customers talking"},
+  busShelter:{name:"Village bus shelter",x:11,z:-47,shot:"people waiting for bus"},
+  well:{name:"Village well and hand pump",x:2,z:29,shot:"villagers collecting water"},
+  cattleShed:{name:"Cattle shed",x:0,z:48,shot:"cows and villagers feeding animals"},
+  hay:{name:"Hay stacks",x:8,z:42,shot:"farm work and animal feeding"},
+  paddyNorthWest:{name:"North-west paddy field",x:-29,z:-55,shot:"farmer working in rice field"},
+  paddyNorthEast:{name:"North-east paddy field",x:29,z:-55,shot:"wide farming shot"},
+  paddySouthWest:{name:"South-west paddy field",x:-29,z:55,shot:"tractor and farming scene"},
+  paddySouthEast:{name:"South-east paddy field",x:30,z:55,shot:"harvesting scene"},
+  houseOneFloor:{name:"One-floor village house",x:-39,z:-38,shot:"family outside house"},
+  houseTwoFloor:{name:"Two-floor village house",x:39,z:-36,shot:"front exterior shot"},
+  houseThreeFloor:{name:"Three-floor village house",x:-39,z:-10,shot:"upward building reveal"},
+  blueHouse:{name:"Blue three-floor house",x:39,z:21,shot:"family balcony scene"},
+  communityArea:{name:"Village community area",x:0,z:0,shot:"villagers meeting"},
+  bigTrees:{name:"Large village trees",x:52,z:0,shot:"characters walking under trees"}
+ };
+}
 root.scale.setScalar(6);return root}
 function makeHero(x,shirt,skin,hair,style="boy"){
  const root=group(scene,x,0,0),body=group(root,0,1.1,0);
@@ -6503,6 +11565,59 @@ function importAnimeCharacter(file){
 function speak(text){if(selected<0||!heroes[selected]?.onMap)return;const h=heroes[selected];h.talkUntil=performance.now()+Math.max(1700,text.length*65);h.action="talk";msg(text);if(voice&&"speechSynthesis"in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang="hi-IN";speechSynthesis.speak(u)}}
 function emotion(e){if(selected<0||!heroes[selected]?.onMap){msg("Pehle Map se character select karo.");return;}const h=heroes[selected];h.emotion=e;h.mouth.material.color.set(e==="angry"?"#8d2525":e==="sad"?"#4776a8":"#6f302c");h.mouth.scale.y=e==="surprised"?.045:e==="happy"?.018:.012;h.eyes.forEach(o=>o.scale.y=(o.userData.baseScaleY||.132)*(e==="sad"?.7:1));msg(`Expression: ${e}`)}
 
+// Lightweight cached stair surfaces. Movement remains completely free.
+const stairSurfaceCache=new WeakMap();
+
+function getWalkableStairSurfaces(worldRoot){
+ let cached=stairSurfaceCache.get(worldRoot);
+ if(cached)return cached;
+
+ worldRoot.updateMatrixWorld(true);
+ const surfaces=[];
+ worldRoot.traverse(obj=>{
+  if(!obj.userData?.walkableStair)return;
+  const bounds=new THREE.Box3().setFromObject(obj);
+  if(bounds.isEmpty())return;
+  const center=new THREE.Vector3();
+  bounds.getCenter(center);
+  surfaces.push({bounds,center,top:bounds.max.y});
+ });
+ surfaces.sort((a,b)=>a.center.z-b.center.z);
+ stairSurfaceCache.set(worldRoot,surfaces);
+ return surfaces;
+}
+
+function updateHeroStairTarget(h,worldRoot){
+ const surfaces=getWalkableStairSurfaces(worldRoot);
+ if(!surfaces.length)return;
+
+ const x=h.root.position.x,z=h.root.position.z;
+ let best=null,bestScore=Infinity;
+
+ for(let i=0;i<surfaces.length;i++){
+  const st=surfaces[i],b=st.bounds;
+  if(x<b.min.x||x>b.max.x)continue;
+
+  let spacing=1;
+  const prev=surfaces[i-1],next=surfaces[i+1];
+  if(prev&&Math.abs(prev.center.z-st.center.z)>0.01)
+   spacing=Math.min(spacing||Infinity,Math.abs(prev.center.z-st.center.z));
+  if(next&&Math.abs(next.center.z-st.center.z)>0.01)
+   spacing=Math.min(spacing||Infinity,Math.abs(next.center.z-st.center.z));
+
+  const halfRun=Math.max(.35,Math.min((b.max.z-b.min.z)*.5,spacing*.56));
+  const dz=Math.abs(z-st.center.z);
+  if(dz>halfRun)continue;
+
+  const score=dz+Math.abs(x-st.center.x)*.08;
+  if(score<bestScore){best=st;bestScore=score;}
+ }
+
+ if(best){
+  h.userData.targetGroundY=best.top;
+ }
+}
+
 // Universal solid collision, recovery and walkable object surfaces.
 function moveHeroWithCollision(h,dx,dz){
  if(!h?.root || h.userData?.isGhost || h.isGhost) return false;
@@ -6532,6 +11647,8 @@ function moveHeroWithCollision(h,dx,dz){
  if(!Number.isFinite(h.userData.groundY)){
   h.userData.groundY=y;
  }
+
+ updateHeroStairTarget(h,worldRoot);
 
  return true;
 }
@@ -6714,7 +11831,48 @@ function updateHorrorWorld(dt,now){
  });
 }
 
-function animate(){requestAnimationFrame(animate);if(document.hidden){clock.getDelta();return}const dt=Math.min(clock.getDelta(),.05),now=performance.now();updateHorrorWorld(dt,now);const schoolFX=scene.userData.worlds?.school?.userData?.schoolFX;if(schoolFX){for(const b of schoolFX.birds){const u=b.userData,t=now*.00035+u.phase;b.position.x=u.baseX+Math.sin(t)*7;b.position.y=u.baseY+Math.sin(t*1.7)*1.5;b.position.z=u.baseZ+Math.cos(t*.8)*4;u.left.rotation.z=Math.sin(now*.009+u.phase)*.65;u.right.rotation.z=-Math.sin(now*.009+u.phase)*.65;}}
+
+// Lightweight proximity-based automatic door interaction.
+let lastDoorInteractionCheck=0;
+function updateNearbyDoorInteractions(now){
+ if(now-lastDoorInteractionCheck<120)return;
+ lastDoorInteractionCheck=now;
+
+ let fx=null,threshold=18;
+
+ if(world==="horror"){
+  fx=scene.userData.worlds?.horror?.userData?.horrorFX;
+  threshold=32;
+ }else if(world==="school"&&scene.userData.schoolInteriorMode){
+  fx=scene.userData.worlds?.school?.userData?.schoolFX;
+  threshold=18;
+ }
+
+ if(!fx?.doorLeft||!fx?.doorRight)return;
+
+ const left=new THREE.Vector3();
+ const right=new THREE.Vector3();
+ fx.doorLeft.getWorldPosition(left);
+ fx.doorRight.getWorldPosition(right);
+ const doorCenter=left.add(right).multiplyScalar(.5);
+
+ let nearest=Infinity;
+ const heroPosition=new THREE.Vector3();
+
+ for(const h of heroes){
+  if(!h?.onMap||!h.root?.visible)continue;
+  h.root.getWorldPosition(heroPosition);
+  nearest=Math.min(nearest,heroPosition.distanceTo(doorCenter));
+ }
+
+ fx.doorTarget=nearest<=threshold?1:0;
+}
+
+function animate(){requestAnimationFrame(animate);if(document.hidden){clock.getDelta();return}const dt=Math.min(clock.getDelta(),.05),now=performance.now();updateNearbyDoorInteractions(now);if(world==="airport"){const airportRoot=scene.userData.worlds?.airport;if(airportRoot?.visible)updateAirportFlight(airportRoot,dt,now);}if(world==="amusement"){const amusementRoot=scene.userData.worlds?.amusement;if(amusementRoot?.visible)updateAmusementPark(amusementRoot,dt,now);}if(world==="wedding"){const weddingRoot=scene.userData.worlds?.wedding;if(weddingRoot?.visible)updateWeddingLights(weddingRoot,dt,now);}if(world==="shoppingmall"){const mallRoot=scene.userData.worlds?.shoppingmall;if(mallRoot?.visible)updateShoppingMall(mallRoot,dt,now);}if(world==="college"){const collegeRoot=scene.userData.worlds?.college;if(collegeRoot?.visible)updateCollegeLights(collegeRoot,dt,now);}if(world==="metro"){const metroRoot=scene.userData.worlds?.metro;if(metroRoot?.visible)updateMetroCity(metroRoot,dt,now);}if(world==="firestation"){const fireRoot=scene.userData.worlds?.firestation;if(fireRoot?.visible)updateFireRescueWorld(fireRoot,dt,now);}if(world==="construction"){const constructionRoot=scene.userData.worlds?.construction;if(constructionRoot?.visible)updateConstructionWorld(constructionRoot,dt,now);}if(world==="museum"){const museumRoot=scene.userData.worlds?.museum;if(museumRoot?.visible)updateMuseumWorld(museumRoot,dt,now);}if(world==="sports"){const sportsRoot=scene.userData.worlds?.sports;if(sportsRoot?.visible)updateSportsWorld(sportsRoot,dt,now);}if(world==="transport"){const transportRoot=scene.userData.worlds?.transport;if(transportRoot?.visible)updateTransportWorld(transportRoot,dt,now);}if(world==="shoppingstreet"){const shoppingStreetRoot=scene.userData.worlds?.shoppingstreet;if(shoppingStreetRoot?.visible)updateShoppingStreetWorld(shoppingStreetRoot,dt,now);}if(world==="railwaycrossing"){const crossingRoot=scene.userData.worlds?.railwaycrossing;if(crossingRoot?.visible)updateRailwayCrossingWorld(crossingRoot,dt,now);}if(world==="zoo"){const zooRoot=scene.userData.worlds?.zoo;if(zooRoot?.visible)updateZooWorld(zooRoot,dt,now);}if(world==="templefair"){const templeRoot=scene.userData.worlds?.templefair;if(templeRoot?.visible)updateTempleFairWorld(templeRoot,dt,now);}if(world==="railwayjunction"){const junctionRoot=scene.userData.worlds?.railwayjunction;if(junctionRoot?.visible)updateRailwayJunctionWorld(junctionRoot,dt,now);}updateHorrorWorld(dt,now);if(world!=="village"){const ambientRoot=scene.userData.worlds?.[world];if(ambientRoot?.visible){skyUpdateAccumulator+=dt;if(skyUpdateAccumulator>=.05){updateAmbientLife(ambientRoot,skyUpdateAccumulator,now);skyUpdateAccumulator=0;}}}const schoolFX=scene.userData.worlds?.school?.userData?.schoolFX;if(schoolFX){
+  const doorOpen=schoolFX.doorTarget??0;
+  if(schoolFX.doorLeft)schoolFX.doorLeft.rotation.y=THREE.MathUtils.damp(schoolFX.doorLeft.rotation.y,doorOpen*1.12,8,dt);
+  if(schoolFX.doorRight)schoolFX.doorRight.rotation.y=THREE.MathUtils.damp(schoolFX.doorRight.rotation.y,-doorOpen*1.12,8,dt);
+  for(const b of schoolFX.birds){const u=b.userData,t=now*.00035+u.phase;b.position.x=u.baseX+Math.sin(t)*7;b.position.y=u.baseY+Math.sin(t*1.7)*1.5;b.position.z=u.baseZ+Math.cos(t*.8)*4;u.left.rotation.z=Math.sin(now*.009+u.phase)*.65;u.right.rotation.z=-Math.sin(now*.009+u.phase)*.65;}}
 const marketFX=scene.userData.worlds?.market?.userData?.marketFX;
 if(marketFX&&world==="market"){
  const shops=marketFX.people.length?scene.userData.worlds.market.userData.shopList:null;
@@ -6810,14 +11968,14 @@ h.actionProps.cup.visible=h.action==="drink";
 h.actionProps.book.visible=h.action==="hold";
 
 // Natural independent blinking for every character.
-const blinkInterval=0;
-const blinkPhase=0;
-const blink=0;
+const blinkInterval=3.2+(i%3)*.7;
+const blinkPhase=(t+i*1.73)%blinkInterval;
+const blink=blinkPhase>blinkInterval-.18?Math.max(0,1-Math.abs(blinkPhase-(blinkInterval-.09))/.09):0;
 h.lids.forEach(l=>l.scale.y=.192*blink);
 
 // Subtle eye tracking and pupil movement.
-const gazeX=0;
-const gazeY=0;
+const gazeX=Math.sin(t*.55+i)*.012;
+const gazeY=Math.sin(t*.8+i*1.4)*.008;
 h.eyes.forEach((o,j)=>{
  const base=o.userData.faceBasePosition;
  if(base)o.position.set(base.x+gazeX,base.y+gazeY,base.z);
@@ -6873,7 +12031,31 @@ else if(h.action==="dance"){
 }
 else if(h.action==="jump")heroVerticalOffset=Math.abs(Math.sin(t*5))*1.3;
 else if(h.action==="wave")h.arms[1].rotation.z=1.1+Math.sin(t*5)*.7;
-else if(h.action==="talk"||h.action==="laugh"){h.body.rotation.y=Math.sin(t*5)*.06;h.arms[0].rotation.z=-.18;h.arms[1].rotation.z=.18}
+else if(h.action==="talk"||h.action==="laugh"){
+ const gesture=Math.sin(t*5.5+i)*.32;
+ h.body.rotation.y=Math.sin(t*3.5+i)*.09;
+ h.body.rotation.x=Math.sin(t*6+i)*.025;
+ h.body.position.y=1.1+Math.abs(Math.sin(t*7+i))*.025;
+ h.arms[0].rotation.z=-.28-gesture*.45;
+ h.arms[1].rotation.z=.28+gesture*.45;
+ h.arms[0].rotation.x=-.18+Math.sin(t*4+i)*.12;
+ h.arms[1].rotation.x=-.18-Math.sin(t*4+i)*.12;
+ h.elbows[0].rotation.x=-.25+Math.max(0,gesture)*.5;
+ h.elbows[1].rotation.x=-.25+Math.max(0,-gesture)*.5;
+}
+else if(h.action==="hug"){
+ // Warm embrace pose: both arms reach forward and wrap inward.
+ h.body.rotation.x=-.09;
+ h.body.rotation.y=Math.sin(t*2+i)*.025;
+ h.arms[0].rotation.z=-1.05;
+ h.arms[1].rotation.z=1.05;
+ h.arms[0].rotation.x=-.85;
+ h.arms[1].rotation.x=-.85;
+ h.elbows[0].rotation.x=-.55+Math.sin(t*2)*.04;
+ h.elbows[1].rotation.x=-.55+Math.sin(t*2+i)*.04;
+ h.wrists[0].rotation.x=-.12;
+ h.wrists[1].rotation.x=-.12;
+}
 else if(h.action==="clap"){
  const clapPulse=Math.sin(t*10)*.09;
  h.arms[0].rotation.z=2.15+clapPulse;
@@ -6936,12 +12118,13 @@ else if(h.action==="hold"){
  h.wrists[1].rotation.x=.08;
 }
 else if(h.action==="spin"){h.root.rotation.y=t*5;h.arms.forEach((a,j)=>a.rotation.z=(j?1:-1)*.9)}
-if(false&&h.action==="idle"){
+if(h.action==="idle"){
  // Soft breathing with a relaxed upper-body sway.
  const idlePhase=t*1.35+i*1.17;
- h.body.position.y=1.1+Math.sin(t*1.8+i)*.012;
- h.body.rotation.z=Math.sin(idlePhase)*.012;
- h.body.rotation.y=Math.sin(idlePhase*.72)*.012;
+ h.body.position.y=1.1+Math.sin(t*1.8+i)*.025;
+ h.body.rotation.z=Math.sin(idlePhase)*.018;
+ h.body.rotation.x=Math.sin(t*1.25+i)*.012;
+ h.body.rotation.y=Math.sin(idlePhase*.72)*.018;
 
  // Gentle, independent arm movement while standing.
  h.arms.forEach((a,j)=>{
@@ -6951,7 +12134,7 @@ if(false&&h.action==="idle"){
  });
 }
 h.root.position.y=h.userData.groundY+heroVerticalOffset;
-if(h.talkUntil>now)h.mouth.scale.y=window.mouthLevel??.035});if(scene.userData.worlds?.village?.visible){natureUpdateAccumulator+=dt;if(natureUpdateAccumulator>=1/20){updateVillageNature(natureUpdateAccumulator,now);natureUpdateAccumulator=0}}else{natureUpdateAccumulator=0}if(follow&&selected>=0&&heroes[selected]?.onMap){const p=heroes[selected].root.position,k=1-Math.exp(-3*dt);const desired=p.clone().add(followOffset.clone().multiplyScalar(farFollow?1.8:1));camera.position.lerp(desired,k);camera.lookAt(p.x,p.y+4,p.z)}renderer.render(scene,camera)}
+if(h.talkUntil>now)h.mouth.scale.y=Math.max(.055,Math.min(.12,window.mouthLevel??(.075+Math.abs(Math.sin(t*12))*.035)))});if(scene.userData.worlds?.village?.visible){natureUpdateAccumulator+=dt;if(natureUpdateAccumulator>=1/20){updateVillageNature(natureUpdateAccumulator,now);natureUpdateAccumulator=0}}else{natureUpdateAccumulator=0}if(follow&&selected>=0&&heroes[selected]?.onMap){const p=heroes[selected].root.position,k=1-Math.exp(-3*dt);const desired=p.clone().add(followOffset.clone().multiplyScalar(farFollow?1.8:1));camera.position.lerp(desired,k);camera.lookAt(p.x,p.y+4,p.z)}renderer.render(scene,camera)}
 
 function createSkySystem(){
  const skyGroup=new THREE.Group();
@@ -7358,11 +12541,17 @@ function setWorld(w){
  const soundButton=document.getElementById("horrorSoundToggle");
  if(soundButton&&!soundButton.dataset.bound){soundButton.dataset.bound="1";soundButton.addEventListener("click",toggleHorrorSound)}
  if(!scene.userData.worlds[w]){
-  if(w==="horror"||w==="school"||w==="market"){
-   msg(w==="market"?"Preparing Shopping Market...":w==="school"?"Preparing School Campus...":"Preparing Haunted World...");
-   scene.userData.worlds[w]=buildWorld(w);
-  }else return;
- }
+  try{
+    if(typeof buildWorld!=="function") throw new Error("buildWorld function missing");
+    const builtWorld=buildWorld(w);
+    if(!builtWorld) throw new Error("Map builder returned empty result: "+w);
+    scene.userData.worlds[w]=builtWorld;
+  }catch(err){
+    console.error("World loading failed:",w,err);
+    if(typeof msg==="function") msg("Map load failed: "+w);
+    return;
+  }
+}
  if(scene.userData.schoolInteriorMode)exitSchoolInterior();if(scene.userData.horrorInteriorMode)exitHorrorInterior();
  world=w;
  Object.entries(scene.userData.worlds).forEach(([k,g])=>g.visible=k===w);
@@ -7377,8 +12566,16 @@ function setWorld(w){
   beach:"🏖️ Sunny Beach",
   horror:"👻 Haunted Bungalow",
   school:"🏫 School Campus",
-  market:"🛍️ Indian Shopping Market"
- })[w];
+  market:"🛍️ Indian Shopping Market",
+  newvillage:"🌾 New Cartoon Village",
+  forest:"🌲 Jungle & Waterfall",
+  police:"🚓 Police Station",
+  hospital:"🏥 Cartoon Hospital",
+  railway:"🚆 Railway Station",
+  airport:"✈️ International Airport",
+  farm:"🚜 Cartoon Farm",
+  restaurant:"🍽️ Restaurant & Hotel Resort",
+  railwayjunction:"🚆 Indian Railway City & Metro Junction",  templefair:"🛕 Indian Temple & Festival Fair",zoo:"🦁 Zoo & Wildlife Safari",railwaycrossing:"🚦 Railway Crossing & Bus Stand",shoppingstreet:"🏘️ Indian Shopping Street & Colony",transport:"🚉 Modern Transport Hub",sports:"🏟️ Sports Stadium & Indoor Arena",museum:"🧪 Museum & Science Center",construction:"🏗️ Construction Site & Smart City",firestation:"🚒 Fire Station & Rescue Center",metro:"🚇 Metro City & Underground Metro",college:"🎓 College & University",shoppingmall:"🛍️ Shopping Mall",wedding:"💍 Wedding & Marriage Palace",amusement:"🎡 Amusement Park",})[w];
  document.querySelectorAll("[data-world]").forEach(b=>
   b.classList.toggle("active",b.dataset.world===w)
  );
@@ -7388,8 +12585,16 @@ function setWorld(w){
   beach:[108,78,150,0,0,0],
   horror:[0,112,535,0,18,-15],
   school:[0,100,190,0,0,0],
-  market:[0,105,165,0,0,0]
- };
+  market:[0,105,165,0,0,0],
+  newvillage:[108,78,150,0,0,0],
+  forest:[125,100,155,0,0,-8],
+  police:[115,88,145,0,0,0],
+  hospital:[125,95,155,0,0,0],
+  railway:[145,110,175,0,0,0],
+  airport:[150,115,175,0,0,0],
+  farm:[145,110,165,0,0,0],
+  restaurant:[145,110,165,0,0,0],
+  railwayjunction:[185,140,220,0,0,0],  templefair:[175,135,210,0,0,0],zoo:[180,135,210,0,0,0],railwaycrossing:[180,130,205,0,0,0],shoppingstreet:[180,130,205,0,0,0],transport:[185,130,205,0,0,0],sports:[175,125,195,0,0,0],museum:[155,115,180,0,0,0],construction:[165,125,190,0,0,0],firestation:[155,115,180,0,0,0],metro:[165,125,190,0,0,0],college:[165,125,190,0,0,0],shoppingmall:[165,125,190,0,0,0],wedding:[155,115,180,0,0,0],amusement:[150,115,175,0,0,0],};
  const v=views[w]||views.village;
  camera.position.set(v[0],v[1],v[2]);
  camera.lookAt(v[3],v[4],v[5]);
@@ -7407,10 +12612,10 @@ function startRecording(){
   const selectedWidth=Number($("recordQuality").value)||1280;
 
   // Mobile par stable recording resolution; desktop par selected quality.
-  const width=isMobile&&!window.Android?Math.min(selectedWidth,854):selectedWidth;
+  const width=isMobile?Math.min(selectedWidth,1280):selectedWidth;
   const height=Math.round(width*9/16);
   const fps=isMobile?15:30;
-  const bitrate=width>=1920?8000000:width>=1280?4000000:1800000;
+  const bitrate=isMobile?2000000:(width>=1920?8000000:width>=1280?4000000:1800000);
 
   recording=true;
   renderer.setPixelRatio(1);
@@ -7437,8 +12642,20 @@ function startRecording(){
   });
 
   chunks=[];
+  let recordingBytes=0;
+  const MAX_RECORDING_BYTES=80*1024*1024;
+  const MAX_RECORDING_SECONDS=120;
+
   recorder.ondataavailable=e=>{
-   if(e.data&&e.data.size)chunks.push(e.data);
+   if(e.data&&e.data.size){
+    recordingBytes+=e.data.size;
+    if(recordingBytes>MAX_RECORDING_BYTES){
+     msg("Recording 80 MB limit par pahunch gayi. Video save ho raha hai.");
+     stopRecording();
+     return;
+    }
+    chunks.push(e.data);
+   }
   };
 
   recorder.onstop=()=>{
@@ -7487,6 +12704,10 @@ function startRecording(){
    $("timer").textContent=
     String(Math.floor(s/60)).padStart(2,"0")+":"+
     String(s%60).padStart(2,"0");
+   if(s>=MAX_RECORDING_SECONDS){
+    msg("2-minute safety limit reached. Video save ho raha hai.");
+    stopRecording();
+   }
   },500);
 
   msg(`Recording ${width}x${height} at ${fps} FPS...`);
