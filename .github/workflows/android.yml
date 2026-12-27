@@ -19,7 +19,7 @@ jobs:
           cp -r package/build android/vendor/three/
           cp -r package/examples/jsm/loaders package/examples/jsm/utils android/vendor/three/examples/jsm/
       - name: Check JavaScript
-        run: for f in 3D-Cartoon-Studio-V6/js/*.js; do node --input-type=module --check < "$f"; done
+        run: for f in js/*.js; do node --input-type=module --check < "$f"; done
       - run: gradle -p android assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
