@@ -6420,7 +6420,7 @@ function importAnimeCharacter(file){
  const status=$("modelStatus");
  status.textContent="Loading "+file.name+" ...";
  const url=URL.createObjectURL(file);
- const loader=new GLTFLoader();
+ const manager=new THREE.LoadingManager();const extra=window.importExtras||{};manager.setURLModifier(u=>extra[decodeURIComponent(u.split('/').pop())]||u);const loader=new GLTFLoader(manager);
 
  loader.load(url,gltf=>{
   URL.revokeObjectURL(url);
@@ -6707,7 +6707,7 @@ if(marketFX&&world==="market"){
   if(u.bag)u.bag.rotation.z=Math.sin(t*2)*.1;
  }
 }
-skyUpdateAccumulator+=dt;if(skyUpdateAccumulator>=1/20){updateSkyClouds(skyUpdateAccumulator,now);skyUpdateAccumulator=0}if(importedMixer&&importedActive)importedMixer.update(dt);
+skyUpdateAccumulator+=dt;if(skyUpdateAccumulator>=1/20){updateSkyClouds(skyUpdateAccumulator,now);skyUpdateAccumulator=0}if(importedMixer&&importedRoot?.visible)importedMixer.update(dt);
 if((Math.abs(joystickX)>.08||Math.abs(joystickY)>.08)&&selected>=0&&heroes[selected]?.onMap){
  continuousMove=false;
  const h=heroes[selected];
@@ -6877,7 +6877,7 @@ if(false&&h.action==="idle"){
   a.rotation.z=(j===0?-1:1)*(.012+Math.sin(phase*.8)*.012);
  });
 }
-if(h.talkUntil>now)h.mouth.scale.y=.035});if(scene.userData.worlds?.village?.visible){natureUpdateAccumulator+=dt;if(natureUpdateAccumulator>=1/20){updateVillageNature(natureUpdateAccumulator,now);natureUpdateAccumulator=0}}else{natureUpdateAccumulator=0}if(follow&&selected>=0&&heroes[selected]?.onMap){const p=heroes[selected].root.position,k=1-Math.exp(-3*dt);const desired=p.clone().add(followOffset.clone().multiplyScalar(farFollow?1.8:1));camera.position.lerp(desired,k);camera.lookAt(p.x,p.y+4,p.z)}renderer.render(scene,camera)}
+if(h.talkUntil>now)h.mouth.scale.y=window.mouthLevel??.035});if(scene.userData.worlds?.village?.visible){natureUpdateAccumulator+=dt;if(natureUpdateAccumulator>=1/20){updateVillageNature(natureUpdateAccumulator,now);natureUpdateAccumulator=0}}else{natureUpdateAccumulator=0}if(follow&&selected>=0&&heroes[selected]?.onMap){const p=heroes[selected].root.position,k=1-Math.exp(-3*dt);const desired=p.clone().add(followOffset.clone().multiplyScalar(farFollow?1.8:1));camera.position.lerp(desired,k);camera.lookAt(p.x,p.y+4,p.z)}renderer.render(scene,camera)}
 
 function createSkySystem(){
  const skyGroup=new THREE.Group();
@@ -7333,7 +7333,7 @@ function startRecording(){
   const selectedWidth=Number($("recordQuality").value)||1280;
 
   // Mobile par stable recording resolution; desktop par selected quality.
-  const width=isMobile?Math.min(selectedWidth,854):selectedWidth;
+  const width=isMobile&&!window.Android?Math.min(selectedWidth,854):selectedWidth;
   const height=Math.round(width*9/16);
   const fps=isMobile?15:30;
   const bitrate=width>=1920?8000000:width>=1280?4000000:1800000;
@@ -7347,9 +7347,11 @@ function startRecording(){
 
   const stream=renderer.domElement.captureStream(fps);
   recStream=stream;
+  if(window.audioDest)stream.addTrack(window.audioDest.stream.getAudioTracks()[0].clone());
 
   // Android par VP8 ko pehle try karo; VP9 ko fallback rakho.
   const mime=[
+   ...(window.Android?["video/mp4;codecs=avc1.42E01F,mp4a.40.2","video/mp4","video/webm;codecs=vp8,opus"]:[]),
    "video/webm;codecs=vp8",
    "video/webm",
    "video/webm;codecs=vp9"
@@ -7950,3 +7952,5 @@ $("textVideoStop").addEventListener("click", () => stopTextVideo(false));
 
 
 try{init()}catch(e){console.error(e);$("loading").textContent="3D engine failed: "+e.message;$("status").textContent="Engine error"}
+
+window.studio={importCharacter:importAnimeCharacter,get imported(){return importedRoot},get clips(){return importedClips},set importedOn(v){importedActive=v&&!!importedRoot},get importedOn(){return importedActive},THREE,setWorld,action,emotion,speak,selectHero,addHeroToMap,removeHeroFromMap,startRecording,stopRecording,enterHorrorInterior,enterSchoolInterior,get heroes(){return heroes},get camera(){return camera},get recording(){return recording}};
