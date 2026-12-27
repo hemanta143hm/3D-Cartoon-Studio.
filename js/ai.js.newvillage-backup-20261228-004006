@@ -1,0 +1,194 @@
+const $=id=>document.getElementById(id), S=()=>window.studio, A=window.Android;
+const WORLDS=['village','city','beach','horror','school','market','horror_inside','school_inside'];
+const ACTIONS=['idle','walk','run','dance','jump','wave','talk','laugh','clap','cheer','bow','think','sneak','sleep','spin','eat','drink','hold','hug'];
+let scenes=[],playing=false,prompt_='',generating=false,generationStop=false,plannedTotal=0;
+const preview=document.createElement('button');preview.textContent='👁 Preview';
+if(A)$('textVideoStart').before(preview);
+const status=t=>$('textVideoStatus').textContent=t;
+const pending={};let seq=0;
+window.onGemini=(id,ok,text)=>{const p=pending[id];delete pending[id];p&&(ok?p[0](text):p[1](new Error(text)))};
+const ask=p=>new Promise((ok,no)=>{if(!A)return no(new Error('Gemini sirf Android app mein chalta hai.'));const id=++seq;pending[id]=[ok,no];A.gemini(id,p)});
+const rules=()=>`Return ONLY JSON {"scenes":[{"title":"","world":"","seconds":8,"camera":"wide|close|orbit","actors":[{"id":0,"x":0,"z":0,"toX":0,"toZ":0,"action":"","emotion":"happy|sad|angry|surprised"}],"lines":[{"id":0,"text":"Hindi in Devanagari"}]}]}.
+world is one of ${WORLDS}. action is one of ${ACTIONS}. x,z,toX,toZ are between -30 and 30; keep actors at least 8 apart except hug pairs: create two actors with action hug, positioned 1.3 units apart and facing each other. Use only these character ids: ${S().heroes.map((h,i)=>i+'='+(h.name||'Hero '+(i+1))).join('; ')}${S().imported?'; "imported"=user ka imported model (id string)':''}. Max 4 actors per scene. No other features exist.`;
+const cleanJSON=t=>{if(typeof t!=='string')throw new Error('AI response text nahi hai.');const v=t.replace(/```json|```/gi,'').trim();const a=v.indexOf('{'),b=v.lastIndexOf('}');if(a<0||b<a)throw new Error('AI ne valid JSON nahi diya.');return JSON.parse(v.slice(a,b+1))};
+const parse=t=>{const j=typeof t==='string'?cleanJSON(t):t;const l=Array.isArray(j)?j:(j.scenes||[j]);if(!Array.isArray(l)||!l.length||!l.every(s=>s&&WORLDS.includes(s.world)&&Array.isArray(s.actors)&&s.actors.length<=4&&s.actors.every(a=>a&&['x','z','toX','toZ'].every(k=>a[k]===undefined||Number.isFinite(a[k]))&&(typeof a.id==='number'||a.id==='imported'))&&(s.lines===undefined||Array.isArray(s.lines)&&s.lines.every(l=>typeof l?.text==='string'))))throw new Error('AI ka jawab sahi format mein nahi tha. Dobara try karo.');return l};
+function render(){
+ $('textVideoSceneList').replaceChildren(...scenes.map((s,i)=>{
+  const d=document.createElement('details'),h=document.createElement('summary');
+  const title=document.createElement('input'),world=document.createElement('select');
+  const seconds=document.createElement('input'),camera=document.createElement('select');
+  const t=document.createElement('textarea'),save=document.createElement('button'),re=document.createElement('button');
+  h.textContent=`${i+1}. ${s.title} (${s.world})`;
+  title.value=s.title||'';title.placeholder='Scene title';title.style.width='100%';
+  WORLDS.forEach(w=>{const o=document.createElement('option');o.value=w;o.textContent=w;world.append(o)});
+  world.value=s.world;
+  seconds.type='number';seconds.min='3';seconds.max='60';seconds.value=s.seconds||8;
+  const cams=['wide','close','orbit'];
+  cams.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;camera.append(o)});
+  camera.value=cams.includes(s.camera)?s.camera:'wide';
+  t.rows=10;t.style.width='100%';t.value=JSON.stringify({actors:s.actors,lines:s.lines||[]},null,2);
+  save.textContent='Save scene';re.textContent='♻ Regenerate scene';
+  save.onclick=()=>{
+   try{
+    const edited=JSON.parse(t.value);
+    const candidate={...s,title:title.value.trim()||`Scene ${i+1}`,world:world.value,seconds:Math.max(3,Math.min(60,Number(seconds.value)||8)),camera:camera.value,actors:edited.actors,lines:edited.lines};
+    scenes[i]=parse({scenes:[candidate]})[0];
+    render();status(`Scene ${i+1} saved.`);
+   }catch(e){status('Save error: '+e.message)}
+  };
+  re.onclick=async()=>{
+   re.disabled=true;status('Scene regenerate ho raha hai…');
+   try{
+    const edited={...s,title:title.value,world:world.value,seconds:Number(seconds.value)||8,camera:camera.value,actors:JSON.parse(t.value).actors,lines:JSON.parse(t.value).lines};
+    scenes[i]=parse(await ask(`${rules()}\nStory: ${prompt_}\nRewrite only scene ${i+1}. Preserve story continuity. Current scene: ${JSON.stringify(edited)}. Return exactly one scene in {"scenes":[...]}.`))[0];
+    render();status(`Scene ${i+1} regenerated.`);
+   }catch(e){status(e.message);re.disabled=false}
+  };
+  d.append(h,title,world,seconds,camera,t,save,re);return d;
+ }));
+}
+async function make(){
+ if(generating||playing)return;
+ const requestedPrompt=$('textVideoPrompt').value.trim();
+ if(!requestedPrompt){status('Pehle story likho.');return}
+ const resume=!!(scenes.length&&prompt_===requestedPrompt&&plannedTotal>scenes.length);
+ if(!resume){
+  prompt_=requestedPrompt;
+  scenes=[];
+  plannedTotal=0;
+  render();
+ }
+ generationStop=false;
+ generating=true;
+ const btn=$('textVideoGenerate'),stop=$('textVideoStop'),startBtn=$('textVideoStart');
+ btn.disabled=true;
+ stop.disabled=false;
+ startBtn.disabled=true;
+ try{
+  if(!plannedTotal){
+   status('AI Director story analyze kar raha hai…');
+   const firstRaw=cleanJSON(await ask(
+    `${rules()}\nYou are an AI movie director. Analyze the complete story and decide the natural number of scenes needed. Do not use a fixed scene count. Return JSON only: {"totalScenes":number,"scenes":[first batch]}. totalScenes must be an integer between 1 and 100. Generate exactly the first 4 scenes, or all scenes if totalScenes is below 4. Maintain story continuity. Story: ${prompt_}`
+   ));
+   const total=Number(firstRaw.totalScenes);
+   if(!Number.isInteger(total)||total<1||total>100)
+    throw new Error('AI ka scene count invalid hai.');
+   plannedTotal=total;
+   const first=parse(firstRaw);
+   if(first.length!==Math.min(4,total))
+    throw new Error('First scene batch incomplete hai.');
+   scenes.push(...first);
+   render();
+  }
+  while(scenes.length<plannedTotal&&!generationStop){
+   const count=Math.min(4,plannedTotal-scenes.length);
+   status(`AI Director: ${scenes.length}/${plannedTotal} scenes`);
+   const context={
+    previousScenes:scenes.slice(-8).map((x,i)=>({
+     scene:scenes.length-Math.min(8,scenes.length)+i+1,
+     title:x.title,world:x.world,seconds:x.seconds,
+     camera:x.camera,actors:x.actors,lines:x.lines
+    })),
+    continuityRules:[
+     'Continue immediately after the last scene.',
+     'Never repeat completed events.',
+     'Preserve character identity, relationships and positions.',
+     'Resolve earlier events and maintain a logical ending.'
+    ]
+   };
+   const raw=await ask(
+    `${rules()}\nContinue the SAME movie. Already generated ${scenes.length} of ${plannedTotal} scenes. Generate exactly ${count} NEW scenes. Previous context: ${JSON.stringify(context)}. Preserve identities, relationships, locations and unresolved events. Continue the story naturally toward its ending. Full story: ${prompt_}. Return JSON only: {"scenes":[exactly ${count} scenes]}.`
+   );
+   const batch=parse(raw);
+   if(batch.length!==count)
+    throw new Error('Incomplete batch. Existing scenes safe hain.');
+   scenes.push(...batch);
+   render();
+  }
+  if(generationStop)
+   status(`Generation stopped. ${scenes.length}/${plannedTotal} scenes saved. Generate Story dabakar resume karo.`);
+  else
+   status(`AI Director complete: ${scenes.length} scenes ready.`);
+ }catch(e){
+  render();
+  status(e.message+` (${scenes.length} scenes saved).`);
+ }finally{
+  generating=false;
+  btn.disabled=false;
+  stop.disabled=!playing;
+  startBtn.disabled=playing;
+ }
+}
+const frames=(ms,step)=>new Promise(done=>{const t0=performance.now();(function f(n){const k=Math.min(1,(n-t0)/ms);if(!playing||k>=1)return done();step(k);requestAnimationFrame(f)})(t0)});
+async function runScene(s){const st=S(),[w,inside]=s.world.split('_');st.setWorld(w);if(inside)(w==='horror'?st.enterHorrorInterior:st.enterSchoolInterior)();
+ const cast=s.actors.filter(a=>st.heroes[a.id]),ids=cast.map(a=>a.id);
+ const ext=st.imported&&s.actors.find(a=>a.id==='imported');st.importedOn=false;if(st.imported)st.imported.visible=!!ext;let extAct='';
+ const extPlay=x=>{if(x!==extAct){extAct=x;st.importedOn=true;st.action(x);st.importedOn=false}};
+ st.heroes.forEach((h,i)=>{if(h.onMap&&!ids.includes(i))st.removeHeroFromMap(i)});
+ for(const a of cast){
+  st.addHeroToMap(a.id);
+  st.selectHero(a.id);
+  if(ACTIONS.includes(a.action)&&!['talk','laugh'].includes(a.action))st.action(a.action);
+  else st.heroes[a.id].action=a.action||'idle';
+  if(['happy','sad','angry','surprised'].includes(a.emotion))st.emotion(a.emotion);
+  st.heroes[a.id].root.position.set(a.x??0,0,a.z??0);
+ }
+ const hugTargets=new Map(),hugUsed=new Set();
+ for(const a of cast){
+  if(a.action!=="hug"||hugUsed.has(a.id))continue;
+  const partner=cast.filter(b=>b.id!==a.id&&!hugUsed.has(b.id))
+   .sort((u,v)=>Math.hypot((u.x??0)-(a.x??0),(u.z??0)-(a.z??0))-Math.hypot((v.x??0)-(a.x??0),(v.z??0)-(a.z??0)))[0];
+  if(!partner)continue;
+  const ax=a.x??0,az=a.z??0,bx=partner.x??0,bz=partner.z??0;
+  let dx=bx-ax,dz=bz-az,dist=Math.hypot(dx,dz);
+  if(dist<.01){dx=1;dz=0;dist=1}
+  dx/=dist;dz/=dist;
+  const cx=(ax+bx)/2,cz=(az+bz)/2,half=.68;
+  hugTargets.set(a.id,{x:cx-dx*half,z:cz-dz*half,partner:partner.id});
+  hugTargets.set(partner.id,{x:cx+dx*half,z:cz+dz*half,partner:a.id});
+  hugUsed.add(a.id);hugUsed.add(partner.id);
+ }
+ const lines=s.lines||[],len=Math.max((s.seconds||8)*1000,lines.reduce((n,l)=>n+1500+l.text.length*90,0));let at=0,n=0;
+ fade(st,1);await frames(len,k=>{const c=new st.THREE.Vector3();
+  if(ext){const m=Math.min(1,k*2),x=ext.x||0,z=ext.z||0,tx=ext.toX??x,tz=ext.toZ??z,moving=m<1&&(tx!==x||tz!==z),o=st.imported;
+   o.position.set(x+(tx-x)*m,0,z+(tz-z)*m);o.rotation.y=moving?Math.atan2(tx-x,tz-z):0;c.add(o.position);
+   const talking=window.speaking&&lines[n-1]?.id==='imported';extPlay(moving?(ext.action==='run'?'run':'walk'):talking?'talk':ACTIONS.includes(ext.action)?ext.action:'idle');
+   o.traverse(q=>{for(const [key,i] of Object.entries(q.morphTargetDictionary||{}))if(/mouthopen|jawopen|viseme_aa/i.test(key))q.morphTargetInfluences[i]=talking?Math.min(1,(window.mouthLevel||0)*20):0})}
+  for(const a of cast){
+   const h=st.heroes[a.id],m=Math.min(1,k*2),x=a.x??0,z=a.z??0,tx=a.toX??x,tz=a.toZ??z,moving=m<1&&(tx!==x||tz!==z),hp=hugTargets.get(a.id);
+   if(hp){
+    h.root.position.x=x+(hp.x-x)*m;
+    h.root.position.z=z+(hp.z-z)*m;
+    const other=hugTargets.get(hp.partner);
+    h.action='hug';
+    h.root.rotation.y=other?Math.atan2(other.x-h.root.position.x,other.z-h.root.position.z):0;
+   }else{
+    h.root.position.x=x+(tx-x)*m;h.root.position.z=z+(tz-z)*m;
+    h.action=moving?(a.action==='run'?'run':'walk'):h.talkUntil>performance.now()?'talk':ACTIONS.includes(a.action)?a.action:'idle';
+    h.root.rotation.y=moving?Math.atan2(tx-x,tz-z):0;
+   }
+   c.add(h.root.position)
+  }
+  c.divideScalar(cast.length+(ext?1:0)||1);
+  const l=lines[n];if(l&&k*len>=at&&!window.speaking){if(ids.includes(l.id)){st.selectHero(l.id);st.speak(l.text)}else if(ext&&l.id==='imported'){speechSynthesis.speak(new SpeechSynthesisUtterance(l.text))}at+=1500+l.text.length*90;n++}
+  const size=new st.THREE.Box3();cast.forEach(a=>size.expandByObject(st.heroes[a.id].root));if(ext)size.expandByObject(st.imported);const tall=size.isEmpty()?10:size.max.y-size.min.y;
+  const d=tall*(s.camera==='close'?2.2:4),ang=s.camera==='orbit'?k*1.2-.6:0;
+  st.camera.position.set(c.x+Math.sin(ang)*d,c.y+tall,c.z+Math.cos(ang)*d);st.camera.lookAt(c.x,c.y+tall*.6,c.z);fade(st,Math.max(0,1-k*len/600,1-(1-k)*len/600))});
+ while(playing&&window.speaking)await new Promise(r=>setTimeout(r,100));
+ for(const a of cast){st.selectHero(a.id);st.action('idle')}}
+let veil;function fade(st,o){const T=st.THREE,cam=st.camera;
+ if(!veil){veil=new T.Mesh(new T.PlaneGeometry(20,20),new T.MeshBasicMaterial({color:0,transparent:true,depthTest:false,depthWrite:false,fog:false}));veil.renderOrder=999;veil.frustumCulled=false}
+ let root=st.heroes[0].root;while(root.parent)root=root.parent;if(veil.parent!==root)root.add(veil);
+ veil.material.opacity=o;veil.visible=o>0;veil.quaternion.copy(cam.quaternion);veil.position.copy(cam.position).add(new T.Vector3(0,0,-(cam.near+.5)).applyQuaternion(cam.quaternion))}
+async function play(rec){if(playing||!scenes.length)return status('Pehle scenes banao.');playing=true;$('textVideoStop').disabled=false;$('textVideoStart').disabled=true;
+ try{if(rec){S().startRecording();if(!S().recording)throw new Error('Recording start nahi hui.')}for(const [i,s] of scenes.entries()){if(!playing)break;status(`Scene ${i+1}/${scenes.length}`);await runScene(s)}status('Done')}
+ catch(e){status(e.message)}playing=false;$('textVideoStop').disabled=true;$('textVideoStart').disabled=false;if(veil)veil.visible=false;if(rec&&S().recording)S().stopRecording()}
+const aiPlay=$('aiPlay'),aiRec=$('aiRec');if(aiPlay)aiPlay.onclick=()=>play(false);if(aiRec)aiRec.onclick=()=>play(true);preview.onclick=()=>play(false);
+if(A)addEventListener('click',e=>{const id=e.target.closest?.('button')?.id;
+ if(!['textVideoGenerate','textVideoStart','textVideoStop'].includes(id))return;e.stopImmediatePropagation();
+ if(id==='textVideoGenerate')make();
+ else if(id==='textVideoStart')play(true);
+ else{
+  if(generating){generationStop=true;status('Generation stop ho rahi hai. Current AI batch complete hone do…')}
+  if(playing){playing=false;speechSynthesis.cancel()}
+ }},true);
