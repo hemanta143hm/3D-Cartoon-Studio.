@@ -2351,7 +2351,8 @@ if(kind==="school"){
  }
  // Main staircase.
  for(let i=0;i<9;i++){
-  box(interior,-.8, .45+i*.55, -15+i*1.3,3,.5,2.2,"#a58a6b");
+  const step=box(interior,-.8,.45+i*.55,-15+i*1.3,3,.5,2.2,"#a58a6b");
+  step.userData.walkableStair=true;
  }
  // Double entrance doors with animated hinges.
  const doorLeft=group(interior,-1.25,4,19.45);
@@ -2639,7 +2640,7 @@ if(kind==="horror"){
 
  // Dark courtyard ground.
  box(root,0,.015,0,160,.12,176,"#202129");
- box(root,0,.09,27,15,.12,48,"#51464a");
+ box(root,0,.015,27,15,.12,48,"#51464a");
 
  // Boundary wall: rear and side walls.
  box(root,0,3,-51,106,6,2.8,stone);
@@ -2826,10 +2827,20 @@ if(kind==="horror"){
   box(mansion,x,1.2,14,2.1,1.1,2.1,mansionTrim);
  }
 
- // Wide grand staircase.
- for(let i=0;i<7;i++){
-  box(mansion,0,.35+i*.48,15.2+i*1.05,
-      13-i*.65,.5,2.2,"#69616a");
+ // Wide staircase: lower courtyard steps rise toward the mansion entrance.
+ // The highest step meets the raised entrance platform.
+ for(let i=0;i<8;i++){
+  const step=box(
+   mansion,
+   0,
+   .16+i*.32,
+   23.8-i*1.2,
+   10.5-i*.22,
+   .32,
+   1.5,
+   "#69616a"
+  );
+  step.userData.walkableStair=true;
  }
 
  // Main entrance canopy.
@@ -3211,6 +3222,8 @@ if(kind==="horror"){
  }
  const ghostGlow=new THREE.PointLight("#b9dfff",1.1,24);
  ghost.add(ghostGlow);
+ // Ghost is intentionally non-solid: it can pass through every object.
+ ghost.traverse(o=>{o.userData.noCollision=true;});
 
  ghost.userData.baseY=8;
  ghost.userData.phase=Math.random()*Math.PI*2;
@@ -3307,12 +3320,15 @@ if(kind==="horror"){
 
  // Grand staircase with two rising flights and a landing.
  for(let i=0;i<10;i++){
-  box(interior,-7+i*.72, .35+i*.55, 8-i*.9,
+  const leftStep=box(interior,-7+i*.72,.35+i*.55,8-i*.9,
       5,.7,2.1,"#756a70");
-  box(interior,7-i*.72, .35+i*.55, 8-i*.9,
+  const rightStep=box(interior,7-i*.72,.35+i*.55,8-i*.9,
       5,.7,2.1,"#756a70");
+  leftStep.userData.walkableStair=true;
+  rightStep.userData.walkableStair=true;
  }
- box(interior,0,6.1,-1,12,.6,5,"#665c64");
+ const stairLanding=box(interior,0,6.1,-1,12,.6,5,"#665c64");
+ stairLanding.userData.walkableStair=true;
  for(const x of [-5.5,5.5]){
   for(let i=0;i<7;i++){
    const rail=box(interior,x,3.5+i*.45,5-i*.85,
@@ -6072,6 +6088,10 @@ function addHeroToMap(i){
   h.root.visible=true;
   const count=heroes.filter(x=>x.onMap).length-1;
   h.root.position.set((count%4-1.5)*CHARACTER_SPAWN_SPACING,0,-Math.floor(count/4)*CHARACTER_SPAWN_SPACING);
+  h.userData ||= {};
+  h.userData.spawnSnap=true;
+  moveHeroWithCollision(h,0,0);
+  h.userData.spawnSnap=false;
   msg((h.name||"Character")+" added to map.");
  }else{
   msg((h.name||"Character")+" is already on map.");
@@ -6482,8 +6502,55 @@ function importAnimeCharacter(file){
 }
 function speak(text){if(selected<0||!heroes[selected]?.onMap)return;const h=heroes[selected];h.talkUntil=performance.now()+Math.max(1700,text.length*65);h.action="talk";msg(text);if(voice&&"speechSynthesis"in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang="hi-IN";speechSynthesis.speak(u)}}
 function emotion(e){if(selected<0||!heroes[selected]?.onMap){msg("Pehle Map se character select karo.");return;}const h=heroes[selected];h.emotion=e;h.mouth.material.color.set(e==="angry"?"#8d2525":e==="sad"?"#4776a8":"#6f302c");h.mouth.scale.y=e==="surprised"?.045:e==="happy"?.018:.012;h.eyes.forEach(o=>o.scale.y=(o.userData.baseScaleY||.132)*(e==="sad"?.7:1));msg(`Expression: ${e}`)}
+
+// Universal solid collision, recovery and walkable object surfaces.
+function moveHeroWithCollision(h,dx,dz){
+ if(!h?.root || h.userData?.isGhost || h.isGhost) return false;
+ h.userData ||= {};
+
+ const worldRoot=scene?.userData?.worlds?.[world];
+ if(!worldRoot) return false;
+
+ // Free movement: objects, walls, furniture aur decorations
+ // character ki movement ko block nahi karenge.
+ const x=THREE.MathUtils.clamp(
+  h.root.position.x+dx,-WORLD_LIMIT,WORLD_LIMIT
+ );
+ const z=THREE.MathUtils.clamp(
+  h.root.position.z+dz,-WORLD_LIMIT,WORLD_LIMIT
+ );
+
+ h.root.position.x=x;
+ h.root.position.z=z;
+
+ // Existing ground height ko preserve karo.
+ const y=Number.isFinite(h.userData.groundY)
+  ? h.userData.groundY
+  : h.root.position.y;
+
+ h.userData.targetGroundY=y;
+ if(!Number.isFinite(h.userData.groundY)){
+  h.userData.groundY=y;
+ }
+
+ return true;
+}
+
 function move(d){
- if(selected<0||!heroes[selected]?.onMap){msg("Pehle Map se character select karo.");return;}continuousMove=false;const h=heroes[selected],s=8;h.action="walk";if(d==="forward")h.root.position.z-=s;if(d==="back")h.root.position.z+=s;if(d==="left")h.root.position.x-=s;if(d==="right")h.root.position.x+=s;h.root.rotation.y=({forward:0,back:Math.PI,left:Math.PI/2,right:-Math.PI/2})[d];h.root.position.x=THREE.MathUtils.clamp(h.root.position.x,-WORLD_LIMIT,WORLD_LIMIT);h.root.position.z=THREE.MathUtils.clamp(h.root.position.z,-WORLD_LIMIT,WORLD_LIMIT)}
+ if(selected<0||!heroes[selected]?.onMap){
+  msg("Pehle Map se character select karo.");return;
+ }
+ continuousMove=false;
+ const h=heroes[selected],step=8;
+ h.action="walk";
+ let dx=0,dz=0;
+ if(d==="forward")dz=-step;
+ if(d==="back")dz=step;
+ if(d==="left")dx=-step;
+ if(d==="right")dx=step;
+ moveHeroWithCollision(h,dx,dz);
+ h.root.rotation.y=({forward:0,back:Math.PI,left:Math.PI/2,right:-Math.PI/2})[d];
+}
 
 function setupJoystick(){
  const base=$("moveJoystick"),knob=$("joystickKnob"),run=$("joystickRun");
@@ -6694,8 +6761,11 @@ if(marketFX&&world==="market"){
     u.rightLeg.rotation.x=0;
    }else{
     const step=Math.min(distance,u.walkSpeed*dt);
-    person.position.x+=(dx/distance)*step;
-    person.position.z+=(dz/distance)*step;
+    moveHeroWithCollision(
+     {root:person,userData:person.userData||(person.userData={})},
+     (dx/distance)*step,
+     (dz/distance)*step
+    );
     person.rotation.y=Math.atan2(dx,dz);
     const walk=Math.sin(t*3.2);
     u.leftLeg.rotation.x=walk*.48;
@@ -6713,15 +6783,13 @@ if((Math.abs(joystickX)>.08||Math.abs(joystickY)>.08)&&selected>=0&&heroes[selec
  const h=heroes[selected];
  const speed=joystickRun?17:9.5;
  h.action=joystickRun?"run":"walk";
- h.root.position.x=THREE.MathUtils.clamp(h.root.position.x+joystickX*speed*dt,-WORLD_LIMIT,WORLD_LIMIT);
- h.root.position.z=THREE.MathUtils.clamp(h.root.position.z+joystickY*speed*dt,-WORLD_LIMIT,WORLD_LIMIT);
+ moveHeroWithCollision(h,joystickX*speed*dt,joystickY*speed*dt);
  h.root.rotation.y=Math.atan2(-joystickX,-joystickY)+Math.PI;
 }
 if(continuousMove&&selected>=0&&heroes[selected]?.onMap){
  const h=heroes[selected];
  const speed=h.action==="run"?18:10;
- h.root.position.x=THREE.MathUtils.clamp(h.root.position.x+Math.sin(h.root.rotation.y)*speed*dt,-WORLD_LIMIT,WORLD_LIMIT);
- h.root.position.z=THREE.MathUtils.clamp(h.root.position.z+Math.cos(h.root.rotation.y)*speed*dt,-WORLD_LIMIT,WORLD_LIMIT);
+ moveHeroWithCollision(h,Math.sin(h.root.rotation.y)*speed*dt,Math.cos(h.root.rotation.y)*speed*dt);
 }
 heroes.forEach((h,i)=>{if(!h.onMap||!h.root.visible)return;h.t+=dt;const t=h.t;if(false&&auto&&i===selected&&h.onMap){h.action="walk";h.root.position.x=Math.sin(t*.45+i*Math.PI)*8+(i?3:-3);h.root.position.z=Math.cos(t*.45+i*Math.PI)*7}
 h.legs.forEach(l=>l.rotation.set(0,0,0));
@@ -6731,7 +6799,12 @@ h.arms.forEach(a=>a.rotation.set(0,0,0));
 h.arms.forEach(a=>a.position.z=0);
 h.elbows.forEach(a=>a.rotation.set(0,0,0));
 h.wrists.forEach(a=>a.rotation.set(0,0,0));
-h.body.rotation.set(0,0,0);h.body.position.set(0,1.1,0);h.root.position.y=0;h.root.rotation.z=0;h.mouth.scale.y=h.emotion==="surprised"?.045:h.emotion==="happy"?.018:.012;
+h.body.rotation.set(0,0,0);h.body.position.set(0,1.1,0);
+h.userData ||= {};
+const groundTarget=Number.isFinite(h.userData.targetGroundY)?h.userData.targetGroundY:(h.userData.groundY||0);
+h.userData.groundY=THREE.MathUtils.damp(h.userData.groundY??groundTarget,groundTarget,12,dt);
+let heroVerticalOffset=0;
+h.root.rotation.z=0;h.mouth.scale.y=h.emotion==="surprised"?.045:h.emotion==="happy"?.018:.012;
 h.actionProps.apple.visible=h.action==="eat";
 h.actionProps.cup.visible=h.action==="drink";
 h.actionProps.book.visible=h.action==="hold";
@@ -6782,7 +6855,7 @@ if(walking){
   h.wrists[j].rotation.z=Math.sin(stride+j*Math.PI)*.08;
  });
  h.body.rotation.x=h.action==="run"?.10:.035;
- h.root.position.y=Math.abs(Math.sin(stride))*(h.action==="run"?.13:.07);
+ heroVerticalOffset=Math.abs(Math.sin(stride))*(h.action==="run"?.13:.07);
 }
 else if(h.action==="dance"){
  h.root.rotation.y=Math.sin(t*3.5)*.38;
@@ -6796,9 +6869,9 @@ else if(h.action==="dance"){
   l.rotation.x=Math.sin(t*8+j*Math.PI)*.48;
   h.knees[j].rotation.x=Math.max(0,Math.sin(t*8+j*Math.PI))*.65;
  });
- h.root.position.y=Math.abs(Math.sin(t*8))*.14;
+ heroVerticalOffset=Math.abs(Math.sin(t*8))*.14;
 }
-else if(h.action==="jump")h.root.position.y=Math.abs(Math.sin(t*5))*1.3;
+else if(h.action==="jump")heroVerticalOffset=Math.abs(Math.sin(t*5))*1.3;
 else if(h.action==="wave")h.arms[1].rotation.z=1.1+Math.sin(t*5)*.7;
 else if(h.action==="talk"||h.action==="laugh"){h.body.rotation.y=Math.sin(t*5)*.06;h.arms[0].rotation.z=-.18;h.arms[1].rotation.z=.18}
 else if(h.action==="clap"){
@@ -6814,7 +6887,7 @@ else if(h.action==="clap"){
  h.wrists[0].rotation.x=-.18;
  h.wrists[1].rotation.x=-.18;
 }
-else if(h.action==="cheer"){h.arms.forEach((a,j)=>a.rotation.z=(j?1:-1)*2.25);h.root.position.y=Math.abs(Math.sin(t*7))*.15}
+else if(h.action==="cheer"){h.arms.forEach((a,j)=>a.rotation.z=(j?1:-1)*2.25);heroVerticalOffset=Math.abs(Math.sin(t*7))*.15}
 else if(h.action==="bow")h.body.rotation.x=-Math.min(t*2,1)*.6;
 else if(h.action==="think"){h.arms[1].rotation.z=1.2;h.arms[1].rotation.x=-.7}
 else if(h.action==="sneak"){h.body.position.y=-.2;h.body.rotation.x=.2;h.legs.forEach((l,j)=>l.rotation.x=Math.sin(t*5+j*Math.PI)*.25)}
@@ -6877,6 +6950,7 @@ if(false&&h.action==="idle"){
   a.rotation.z=(j===0?-1:1)*(.012+Math.sin(phase*.8)*.012);
  });
 }
+h.root.position.y=h.userData.groundY+heroVerticalOffset;
 if(h.talkUntil>now)h.mouth.scale.y=window.mouthLevel??.035});if(scene.userData.worlds?.village?.visible){natureUpdateAccumulator+=dt;if(natureUpdateAccumulator>=1/20){updateVillageNature(natureUpdateAccumulator,now);natureUpdateAccumulator=0}}else{natureUpdateAccumulator=0}if(follow&&selected>=0&&heroes[selected]?.onMap){const p=heroes[selected].root.position,k=1-Math.exp(-3*dt);const desired=p.clone().add(followOffset.clone().multiplyScalar(farFollow?1.8:1));camera.position.lerp(desired,k);camera.lookAt(p.x,p.y+4,p.z)}renderer.render(scene,camera)}
 
 function createSkySystem(){
