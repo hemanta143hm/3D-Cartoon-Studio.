@@ -2,8 +2,8 @@
 (()=>{
 const poses=new WeakMap();let speaker=null,T;
 const baseGuide=window.EPISODE_GUIDE||'';
-const read=()=>{try{return localStorage.getItem('survey')||''}catch(e){return''}};
-const guide=()=>{window.EPISODE_GUIDE=baseGuide+`\nYOU control the camera. In every scene add "shots":[{"at":0..1,"angle":degrees around the subject 0..360,"height":2..50,"distance":6..80,"on":actor id or null for the whole group}] with 2-4 shots. Use close (distance 8-12, height 5) for the speaker.`+(read()?`\nSCANNED SOLID MAP OBJECTS per map as name,x,z,width,depth,height. Never place actors or cameras inside these objects:\n${read()}`:'')};
+const read=()=>{try{const w=window.studio?.world||'';return(localStorage.getItem('survey')||'').split('\\n').filter(x=>x.startsWith(w+':')).join('\\n')}catch(e){return''}};
+const guide=()=>{window.EPISODE_GUIDE=baseGuide+`\nYOU control the camera. In every scene add "shots":[{"at":0..1,"angle":degrees around the subject 0..360,"height":2..50,"distance":6..80,"on":actor id or null for the whole group}] with 2-4 shots. Use close (distance 8-12, height 5) for the speaker.`+(read()?`\nCOMPLETE ACTIVE MAP SURVEY: map boundaries, 4x4 area grid, object names and exact world coordinates are listed below. Understand the WHOLE map, not only its centre. Plan scenes in different occupied grid areas, travel between distant locations when the story requires it, and never remain confined to one small area. Never place actors or cameras inside scanned solid objects:\n${read()}`:'')};
 guide();
 function smooth(h){if(!h.arms)return;const joints=[...h.arms,...(h.elbows||[]),...(h.legs||[]),...(h.knees||[]),h.head,h.body].filter(Boolean);let old=poses.get(h);
  joints.forEach((j,i)=>{if(old?.[i]!==undefined)j.rotation.x=old[i]+(j.rotation.x-old[i])*.3});poses.set(h,joints.map(j=>j.rotation.x))}
@@ -43,13 +43,76 @@ const previous=window.cinemaTick;
 window.cinemaTick=(scene,camera,heroes,world,lib)=>{previous?.(scene,camera,heroes,world,lib);T=lib;shoot(camera,heroes);
  const now=performance.now();for(const h of heroes)if(h.onMap){smooth(h);lips(h,now)}};
 // survey: open every map once and remember where its big objects are
-async function scan(button){const S=window.studio,back=S.world,out=[];button.disabled=true;
- for(const el of [...document.querySelectorAll('[data-world]')]){const w=el.dataset.world;try{button.textContent='Scan: '+w;S.setWorld(w);await new Promise(r=>setTimeout(r,300));
-   const root=S.scene.userData.worlds?.[w];if(!root)continue;root.updateMatrixWorld(true);const found=[];
-   root.traverse(o=>{if(!o.isMesh||o.isInstancedMesh)return;const b=new S.THREE.Box3().setFromObject(o),dx=b.max.x-b.min.x,dz=b.max.z-b.min.z;
-    if(b.max.y-b.min.y>2&&b.min.y<3&&dx<60&&dz<60&&dx*dz>6)found.push([String(o.name||o.type||'mesh').replace(/[|,\\n]/g,' ').slice(0,32),Math.round((b.min.x+b.max.x)/2),Math.round((b.min.z+b.max.z)/2),Math.round(dx),Math.round(dz),Math.round(b.max.y-b.min.y)])});
-   found.sort((p,q)=>q[3]*q[4]-p[3]*p[4]);out.push(w+': '+found.slice(0,40).map(v=>v.join(',')).join(' | '))}catch(e){console.warn(w,e)}}
- try{localStorage.setItem('survey',out.join('\n'))}catch(e){}guide();if(back)S.setWorld(back);button.textContent=`✓ ${out.length} maps scanned`;button.disabled=false}
+async function scan(button){
+ const S=window.studio,back=S.world,out=[];
+ button.disabled=true;
+ try{
+  for(const el of [...document.querySelectorAll('[data-world]')]){
+   const w=el.dataset.world;
+   try{
+    button.textContent='Full map scan: '+w;
+    S.setWorld(w);
+    await new Promise(r=>setTimeout(r,450));
+    const root=S.scene.userData.worlds?.[w];
+    if(!root)continue;
+    root.updateMatrixWorld(true);
+
+    const bounds=new S.THREE.Box3().setFromObject(root);
+    if(bounds.isEmpty())continue;
+    const minX=bounds.min.x,maxX=bounds.max.x;
+    const minZ=bounds.min.z,maxZ=bounds.max.z;
+    const width=Math.max(1,maxX-minX),depth=Math.max(1,maxZ-minZ);
+    const found=[],seen=new Set();
+
+    root.traverse(o=>{
+     if(!o.isMesh||o.isInstancedMesh||!o.visible)return;
+     const b=new S.THREE.Box3().setFromObject(o);
+     if(b.isEmpty())return;
+     const dx=b.max.x-b.min.x,dz=b.max.z-b.min.z,dy=b.max.y-b.min.y;
+     if(dy<.8||dx<.7||dz<.7)return;
+     if(dx>75||dz>75||dx*dz>2200)return;
+
+     const x=(b.min.x+b.max.x)/2,z=(b.min.z+b.max.z)/2;
+     if(x<minX-2||x>maxX+2||z<minZ-2||z>maxZ+2)return;
+
+     let parent=o;
+     while(parent&&parent!==root&&!parent.name)parent=parent.parent;
+     const name=String(o.userData?.locationName||parent?.name||o.geometry?.type||'map object')
+      .replace(/[|,\\n]/g,' ').slice(0,28);
+     const key=[name,Math.round(x/2),Math.round(z/2)].join(':');
+     if(seen.has(key))return;
+     seen.add(key);
+     found.push({name,x,z,dx,dz,dy});
+    });
+
+    const zones=[];
+    for(let iz=0;iz<4;iz++){
+     for(let ix=0;ix<4;ix++){
+      const x1=minX+width*ix/4,x2=minX+width*(ix+1)/4;
+      const z1=minZ+depth*iz/4,z2=minZ+depth*(iz+1)/4;
+      const items=found.filter(o=>o.x>=x1&&o.x<=x2&&o.z>=z1&&o.z<=z2)
+       .sort((a,b)=>(b.dx*b.dz+b.dy)-(a.dx*a.dz+a.dy))
+       .slice(0,6)
+       .map(o=>`${o.name}@${Math.round(o.x)},${Math.round(o.z)}(${Math.round(o.dx)}x${Math.round(o.dz)}x${Math.round(o.dy)})`);
+      zones.push(`Z${iz*4+ix+1}[x${Math.round(x1)}..${Math.round(x2)},z${Math.round(z1)}..${Math.round(z2)}]: ${items.join('; ')||'open area'}`);
+     }
+    }
+
+    out.push(`${w}: BOUNDS x${Math.round(minX)}..${Math.round(maxX)}, z${Math.round(minZ)}..${Math.round(maxZ)}; SIZE ${Math.round(width)}x${Math.round(depth)}; OBJECTS ${found.length}; ${zones.join(' | ')}`);
+   }catch(e){console.warn('Map scan failed:',w,e)}
+  }
+  localStorage.setItem('survey',out.join('\n'));
+  guide();
+  button.textContent=`✓ ${out.length} full maps scanned`;
+ }catch(e){
+  console.error('Full map survey failed:',e);
+  button.textContent='Map scan failed - retry';
+ }finally{
+  if(back)S.setWorld(back);
+  guide();
+  button.disabled=false;
+ }
+}
 const panel=document.querySelector?.('aside.controls');
 if(panel){const make=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>f(b);panel.prepend(b)};
  make('🗺 AI ke liye maps scan karo',scan);
