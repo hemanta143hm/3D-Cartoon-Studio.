@@ -77,7 +77,7 @@ if(A)$('textVideoStart').before(preview);
 const status=t=>$('textVideoStatus').textContent=t;
 const pending={};let seq=0;
 window.onGemini=(id,ok,text)=>{const p=pending[id];delete pending[id];p&&(ok?p[0](text):p[1](new Error(text)))};
-const ask=p=>new Promise((ok,no)=>{if(!A)return no(new Error('Gemini sirf Android app mein chalta hai.'));const id=++seq;pending[id]=[ok,no];A.gemini(id,p)});
+const ask=p=>new Promise((ok,no)=>{if(!A)return no(new Error('Gemini sirf Android app mein chalta hai.'));const id=++seq;pending[id]=[ok,no];A.gemini(id,p+(window.EPISODE_GUIDE||''))});
 const rules=()=>`Return ONLY JSON {"scenes":[{"title":"","world":"","seconds":8,"camera":"wide|close|orbit|low|high|tracking|over_shoulder|dramatic|reveal","actors":[{"id":0,"x":0,"z":0,"toX":0,"toZ":0,"action":"","emotion":"happy|sad|angry|surprised"}],"lines":[{"id":0,"text":"Hindi in Devanagari"}]}]}.
 world is one of ${WORLDS}
 ${NEW_VILLAGE_LOCATION_GUIDE} ${FARM_LOCATION_GUIDE} ${RESTAURANT_HOTEL_LOCATION_GUIDE} ${RAILWAY_JUNCTION_LOCATION_GUIDE} ${TEMPLE_FAIR_LOCATION_GUIDE} ${ZOO_LOCATION_GUIDE} ${RAILWAY_CROSSING_LOCATION_GUIDE} ${SHOPPING_STREET_LOCATION_GUIDE} ${TRANSPORT_LOCATION_GUIDE} ${SPORTS_LOCATION_GUIDE} ${MUSEUM_LOCATION_GUIDE} ${CONSTRUCTION_LOCATION_GUIDE} ${FIRE_RESCUE_LOCATION_GUIDE} ${METRO_CITY_LOCATION_GUIDE} ${COLLEGE_LOCATION_GUIDE} ${SHOPPING_MALL_LOCATION_GUIDE} ${WEDDING_LOCATION_GUIDE} ${AMUSEMENT_PARK_LOCATION_GUIDE} ${POLICE_STATION_LOCATION_GUIDE} ${HOSPITAL_LOCATION_GUIDE} ${RAILWAY_LOCATION_GUIDE} ${AIRPORT_LOCATION_GUIDE}. AIRPORT FLIGHT DIRECTOR: Plan a connected airport journey: terminal check-in, security, departure lounge, boarding gate, aircraft boarding, runway taxi, takeoff, aerial flight and landing. Vary camera modes for runway wide shots, cockpit close-ups, cabin conversations, window views and aerial tracking. Do not claim characters are seated unless a supported seated pose is implemented. FOREST LOCATIONS: waterfall (0,-30), river (0,-12), bridge (0,-12), cave (28,-30), trail (0,18), ranger hut (-34,34), campsite (19,34), deer (-25,22), rabbits (26,20). Use forest for jungle and wildlife stories. action is one of ${ACTIONS}. x,z,toX,toZ are between -30 and 30; keep actors at least 8 apart except hug pairs: create two actors with action hug, positioned 1.3 units apart and facing each other. Use only these character ids: ${S().heroes.map((h,i)=>i+'='+(h.name||'Hero '+(i+1))).join('; ')}${S().imported?'; "imported"=user ka imported model (id string)':''}. Max 4 actors per scene. No other features exist.`;
@@ -178,8 +178,11 @@ async function make(){
   }
   if(generationStop)
    status(`Generation stopped. ${scenes.length}/${plannedTotal} scenes saved. Generate Story dabakar resume karo.`);
+  else if(scenes.length>=12){const total=scenes.reduce((n,s)=>n+(Number(s.seconds)||8),0);
+   if(total<185){const k=185/total;scenes.forEach(s=>s.seconds=Math.round((Number(s.seconds)||8)*k*10)/10);render()}
+   status(`AI Director complete: ${scenes.length} scenes, ${new Set(scenes.map(s=>s.world)).size} maps.`)}
   else
-   status(`AI Director complete: ${scenes.length} scenes ready.`);
+   status(`Sirf ${scenes.length} scenes bane, video 3 minute se chhota hoga. AI Director complete: ${scenes.length} scenes ready.`);
  }catch(e){
   render();
   status(e.message+` (${scenes.length} scenes saved).`);
@@ -220,7 +223,7 @@ async function runScene(s){const st=S(),[w,inside]=s.world.split('_');st.setWorl
   hugUsed.add(a.id);hugUsed.add(partner.id);
  }
  const lines=s.lines||[],len=Math.max((s.seconds||8)*1000,lines.reduce((n,l)=>n+1500+l.text.length*90,0));let at=0,n=0;
- fade(st,1);await frames(len,k=>{const c=new st.THREE.Vector3();
+ fade(st,1);await frames(len,k=>{window.shot={s,k};const c=new st.THREE.Vector3();
   if(ext){const m=Math.min(1,k*2),x=ext.x||0,z=ext.z||0,tx=ext.toX??x,tz=ext.toZ??z,moving=m<1&&(tx!==x||tz!==z),o=st.imported;
    o.position.set(x+(tx-x)*m,0,z+(tz-z)*m);o.rotation.y=moving?Math.atan2(tx-x,tz-z):0;c.add(o.position);
    const talking=window.speaking&&lines[n-1]?.id==='imported';extPlay(moving?(ext.action==='run'?'run':'walk'):talking?'talk':ACTIONS.includes(ext.action)?ext.action:'idle');
@@ -270,9 +273,9 @@ let veil;function fade(st,o){const T=st.THREE,cam=st.camera;
  if(!veil){veil=new T.Mesh(new T.PlaneGeometry(20,20),new T.MeshBasicMaterial({color:0,transparent:true,depthTest:false,depthWrite:false,fog:false}));veil.renderOrder=999;veil.frustumCulled=false}
  let root=st.heroes[0].root;while(root.parent)root=root.parent;if(veil.parent!==root)root.add(veil);
  veil.material.opacity=o;veil.visible=o>0;veil.quaternion.copy(cam.quaternion);veil.position.copy(cam.position).add(new T.Vector3(0,0,-(cam.near+.5)).applyQuaternion(cam.quaternion))}
-async function play(rec){if(playing||!scenes.length)return status('Pehle scenes banao.');playing=true;$('textVideoStop').disabled=false;$('textVideoStart').disabled=true;
+async function play(rec){if(playing||!scenes.length)return status('Pehle scenes banao.');playing=true;window.moviePlaying=true;$('textVideoStop').disabled=false;$('textVideoStart').disabled=true;
  try{if(rec){S().startRecording();if(!S().recording)throw new Error('Recording start nahi hui.')}for(const [i,s] of scenes.entries()){if(!playing)break;status(`Scene ${i+1}/${scenes.length}`);await runScene(s)}status('Done')}
- catch(e){status(e.message)}playing=false;$('textVideoStop').disabled=true;$('textVideoStart').disabled=false;if(veil)veil.visible=false;if(rec&&S().recording)S().stopRecording()}
+ catch(e){status(e.message)}playing=false;window.moviePlaying=false;$('textVideoStop').disabled=true;$('textVideoStart').disabled=false;if(veil)veil.visible=false;if(rec&&S().recording)S().stopRecording()}
 const aiPlay=$('aiPlay'),aiRec=$('aiRec');if(aiPlay)aiPlay.onclick=()=>play(false);if(aiRec)aiRec.onclick=()=>play(true);preview.onclick=()=>play(false);
 if(A)addEventListener('click',e=>{const id=e.target.closest?.('button')?.id;
  if(!['textVideoGenerate','textVideoStart','textVideoStop'].includes(id))return;e.stopImmediatePropagation();

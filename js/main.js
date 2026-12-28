@@ -12134,7 +12134,7 @@ if(h.action==="idle"){
  });
 }
 h.root.position.y=h.userData.groundY+heroVerticalOffset;
-if(h.talkUntil>now)h.mouth.scale.y=Math.max(.055,Math.min(.12,window.mouthLevel??(.075+Math.abs(Math.sin(t*12))*.035)))});if(scene.userData.worlds?.village?.visible){natureUpdateAccumulator+=dt;if(natureUpdateAccumulator>=1/20){updateVillageNature(natureUpdateAccumulator,now);natureUpdateAccumulator=0}}else{natureUpdateAccumulator=0}if(follow&&selected>=0&&heroes[selected]?.onMap){const p=heroes[selected].root.position,k=1-Math.exp(-3*dt);const desired=p.clone().add(followOffset.clone().multiplyScalar(farFollow?1.8:1));camera.position.lerp(desired,k);camera.lookAt(p.x,p.y+4,p.z)}renderer.render(scene,camera)}
+if(h.talkUntil>now)h.mouth.scale.y=Math.max(.055,Math.min(.12,window.mouthLevel??(.075+Math.abs(Math.sin(t*12))*.035)))});if(scene.userData.worlds?.village?.visible){natureUpdateAccumulator+=dt;if(natureUpdateAccumulator>=1/20){updateVillageNature(natureUpdateAccumulator,now);natureUpdateAccumulator=0}}else{natureUpdateAccumulator=0}if(follow&&selected>=0&&heroes[selected]?.onMap){const p=heroes[selected].root.position,k=1-Math.exp(-3*dt);const desired=p.clone().add(followOffset.clone().multiplyScalar(farFollow?1.8:1));camera.position.lerp(desired,k);camera.lookAt(p.x,p.y+4,p.z)}window.cinemaTick?.(scene,camera,heroes,world,THREE);renderer.render(scene,camera)}
 
 function createSkySystem(){
  const skyGroup=new THREE.Group();
@@ -12622,6 +12622,7 @@ function startRecording(){
   renderer.setSize(width,height,false);
   camera.aspect=16/9;
   camera.updateProjectionMatrix();
+  window.cinemaTick?.(scene,camera,heroes,world,THREE);
   renderer.render(scene,camera);
 
   const recordingStartedAt=Date.now();
@@ -12641,29 +12642,27 @@ function startRecording(){
 
    recordingContext.drawImage(renderer.domElement,0,0,width,height);
 
+
    const elapsed=Math.floor((Date.now()-recordingStartedAt)/1000);
    const minutes=String(Math.floor(elapsed/60)).padStart(2,"0");
    const seconds=String(elapsed%60).padStart(2,"0");
-
    const label=`REC ${minutes}:${seconds}`;
    recordingContext.font="bold 24px Arial";
    recordingContext.textAlign="right";
    recordingContext.textBaseline="top";
-
    const x=width-24;
    const y=24;
    const textWidth=recordingContext.measureText(label).width;
-
    recordingContext.fillStyle="rgba(0,0,0,0.72)";
    recordingContext.fillRect(x-textWidth-28,y-10,textWidth+48,48);
-
    recordingContext.fillStyle="#ff3030";
    recordingContext.beginPath();
    recordingContext.arc(x-textWidth-12,y+14,6,0,Math.PI*2);
    recordingContext.fill();
-
    recordingContext.fillStyle="#ffffff";
    recordingContext.fillText(label,x,y);
+
+
 
    requestAnimationFrame(drawRecordingFrame);
   };
@@ -13305,4 +13304,4 @@ $("textVideoStop").addEventListener("click", () => stopTextVideo(false));
 
 try{init()}catch(e){console.error(e);$("loading").textContent="3D engine failed: "+e.message;$("status").textContent="Engine error"}
 
-window.studio={importCharacter:importAnimeCharacter,get imported(){return importedRoot},get clips(){return importedClips},set importedOn(v){importedActive=v&&!!importedRoot},get importedOn(){return importedActive},THREE,setWorld,action,emotion,speak,selectHero,addHeroToMap,removeHeroFromMap,startRecording,stopRecording,enterHorrorInterior,enterSchoolInterior,get heroes(){return heroes},get camera(){return camera},get recording(){return recording}};
+window.studio={get world(){return world},get scene(){return scene},importCharacter:importAnimeCharacter,get imported(){return importedRoot},get clips(){return importedClips},set importedOn(v){importedActive=v&&!!importedRoot},get importedOn(){return importedActive},THREE,setWorld,action,emotion,speak,selectHero,addHeroToMap,removeHeroFromMap,startRecording,stopRecording,enterHorrorInterior,enterSchoolInterior,get heroes(){return heroes},get camera(){return camera},get recording(){return recording}};

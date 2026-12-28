@@ -201,6 +201,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun stopSpeak() { tts?.stop() }
 
         @JavascriptInterface fun saveBegin(ext: String): Boolean = runCatching {
+            File(cacheDir, "part.tmp").delete()
             val n = prefs.getInt("count", 0) + 1
             val type = if (ext == "mp4") "mp4" else "webm"
             name = "Cartoon_Video_%03d.%s".format(Locale.US, n, type)
@@ -225,9 +226,15 @@ class MainActivity : ComponentActivity() {
             prefs.edit().putInt("count", n).apply()
             true
         }.getOrDefault(false)
-        @JavascriptInterface fun saveChunk(d: String): Boolean = runCatching { out!!.write(Base64.decode(d, Base64.DEFAULT)); true }.getOrDefault(false)
+        @JavascriptInterface fun saveChunk(d: String): Boolean = runCatching { File(cacheDir, "part.tmp").appendBytes(Base64.decode(d, Base64.DEFAULT)); true }.getOrDefault(false)
         @JavascriptInterface fun saveEnd(): Boolean = runCatching {
+            val part = File(cacheDir, "part.tmp")
+            val fixed = File(cacheDir, "fixed.mp4")
+            val source = if (name.endsWith(".mp4") && remux(part, fixed)) fixed else part
+            source.inputStream().use { it.copyTo(out!!) }
             out!!.close()
+            part.delete()
+            fixed.delete()
             video?.let { contentResolver.update(it, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null) }
             legacy?.let { MediaScannerConnection.scanFile(this@MainActivity, arrayOf(it.path), null, null) }
             video = null
@@ -235,6 +242,29 @@ class MainActivity : ComponentActivity() {
             this@MainActivity.toast("Gallery mein save ho gaya: $name")
             true
         }.getOrDefault(false)
+        // MediaRecorder writes fragmented MP4; rewrite it with a normal header so Gallery sees the duration
+        private fun remux(src: File, dst: File): Boolean = runCatching {
+            val input = android.media.MediaExtractor()
+            input.setDataSource(src.path)
+            val muxer = android.media.MediaMuxer(dst.path, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            val tracks = IntArray(input.trackCount) { input.selectTrack(it); muxer.addTrack(input.getTrackFormat(it)) }
+            muxer.start()
+            val buffer = java.nio.ByteBuffer.allocate(8 * 1024 * 1024)
+            val info = android.media.MediaCodec.BufferInfo()
+            while (true) {
+                val size = input.readSampleData(buffer, 0)
+                if (size < 0) break
+                val key = input.sampleFlags and android.media.MediaExtractor.SAMPLE_FLAG_SYNC != 0
+                info.set(0, size, input.sampleTime, if (key) android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+                muxer.writeSampleData(tracks[input.sampleTrackIndex], buffer, info)
+                input.advance()
+            }
+            muxer.stop()
+            muxer.release()
+            input.release()
+            true
+        }.getOrDefault(false)
+
         @JavascriptInterface fun saveAbort() {
             runCatching { out?.close(); video?.let { contentResolver.delete(it, null, null) }; legacy?.delete() }
             video = null
