@@ -2,7 +2,7 @@
 (()=>{
 const $=id=>document.getElementById(id),S=()=>window.studio,sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let audio=null,running=false,stopped=false,status=()=>{};
-const ACTIONS=['idle','walk','run','dance','jump','wave','talk','laugh','clap','cheer','bow','think','sneak','sit','eat','drink','sleep'];
+const ACTIONS=['cry','idle','walk','run','dance','jump','wave','talk','laugh','clap','cheer','bow','think','sneak','sit','eat','drink','sleep'];
 addEventListener('pointerdown',lock,true);addEventListener('pointermove',lock,true);addEventListener('wheel',lock,true);
 function lock(e){if(window.filmLock&&e.target.tagName==='CANVAS')e.stopImmediatePropagation()}
 // any format the phone can decode becomes a small 16 kHz mono WAV for Gemini
@@ -13,13 +13,14 @@ function wav(buf){const rate=16000,n=Math.floor(buf.duration*rate),out=new DataV
 const base64=bytes=>new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result.split(',')[1]);f.readAsDataURL(new Blob([bytes]))});
 const pending={},previous=window.onGemini;let seq=3e6;
 window.onGemini=(id,ok,text)=>{const p=pending[id];if(!p)return previous?.(id,ok,text);delete pending[id];ok?p[0](text):p[1](new Error(text))};
-async function plan(buf,story){const A=window.Android;if(!A?.setAudio)throw new Error('Audio film ke liye nayi APK chahiye.');
+async function plan(buf,story,retry){const A=window.Android;if(!A?.setAudio)throw new Error('Audio film ke liye nayi APK chahiye.');
  window.refreshEpisodeGuide?.();const worlds=[...document.querySelectorAll('[data-world]')].map(b=>b.dataset.world);
- const prompt=`Direct a cartoon film that follows the attached audio exactly (${buf.duration.toFixed(1)} seconds). Story notes: ${story||'none'}. Return ONLY JSON {"scenes":[{"start":0,"end":8,"world":"","place":"","time":"day|night","actors":[{"id":0,"x":0,"z":0,"toX":0,"toZ":0,"action":""}],"lines":[{"id":0,"start":0.0,"end":2.0}]}]}. Scenes cover the whole audio in order without gaps. lines are the exact spoken intervals in seconds with the speaking character id. worlds: ${worlds}. actions: ${ACTIONS}. characters: ${S().heroes.slice(0,12).map((h,i)=>i+'='+h.name+' ('+h.style+')').join('; ')}. x,z within -8..8.`+(window.EPISODE_GUIDE||'').replace(/EPISODE RULES:[^\n]*/,'');
+ const prompt=`Direct a cartoon film that follows the attached audio exactly (${buf.duration.toFixed(1)} seconds). Story notes: ${story||'none'}. Return ONLY JSON {"scenes":[{"start":0,"end":8,"world":"","place":"","time":"day|night","weather":"clear|rain|fog","actors":[{"id":0,"x":0,"z":0,"toX":0,"toZ":0,"action":"","vehicle":"|bike|back","ghost":false,"vanish":false}],"lines":[{"id":0,"start":0.0,"end":2.0}]}]}. Scenes cover the whole audio in order without gaps. lines are the exact spoken intervals in seconds with the speaking character id. worlds: ${worlds}. actions: ${ACTIONS}. characters: ${S().heroes.slice(0,12).map((h,i)=>i+'='+h.name+' ('+h.style+')').join('; ')}. x,z within -8..8. STAGING: change world or place whenever the story moves, use at least 4 different worlds for a long story (night road: city or newvillage road; ruined old house: horror; village elder: newvillage; morning: time day). Keep scenes 6-15 s. Set weather rain while the story says it rains. Riding: the driver has vehicle bike and a passenger listed after him has vehicle back, move them far with toX,toZ. A spirit character has ghost true, and vanish true when it disappears. Action cry is allowed.`+(window.EPISODE_GUIDE||'').replace(/EPISODE RULES:[^\n]*/,'');
  A.setAudio(await base64(wav(buf)),'audio/wav');
  const text=await new Promise((ok,no)=>{const id=++seq;pending[id]=[ok,no];A.gemini(id,prompt)});
  const list=(JSON.parse(text.replace(/```json|```/g,'').trim()).scenes||[]).filter(s=>worlds.includes(s.world)&&+s.end>+s.start).sort((a,b)=>a.start-b.start);
  if(!list.length)throw new Error('AI se sahi scene plan nahi mila. Dobara try karo.');
+ if(!retry&&buf.duration>60&&new Set(list.map(s=>s.world)).size<3){status('Sirf ek-do jagah mili, dobara plan ho raha hai…');return plan(buf,story+' Use several different worlds that fit the story.',true)}
  list.forEach((s,i)=>{s.start=i?+s.start:0;s.end=i<list.length-1?+list[i+1].start:buf.duration;
   s.actors=(s.actors||[]).filter(a=>S().heroes[a.id]).slice(0,4);s.lines=(s.lines||[]).filter(l=>S().heroes[l.id]);
   if(!s.actors.length)s.actors=[{id:s.lines[0]?.id??0,x:0,z:0}]});return list}

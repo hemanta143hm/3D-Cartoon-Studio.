@@ -23,7 +23,7 @@ if(!refresh)window.EPISODE_GUIDE=(window.EPISODE_GUIDE||'')+TEXT;
 let scene_=null,offset=null,frame=null;
 function start(s,heroes,root,T){scene_=s;offset=null;
  const day=s.time!=='night'&&!String(s.world).startsWith('horror'),sun=document.getElementById('sunTime');
- if(sun){sun.value=day?50:92;sun.dispatchEvent(new Event('input'))}
+ if(sun){sun.value=day?50:68;sun.dispatchEvent(new Event('input'))}
  window.PLACES=P;window.sceneOffset=null;const spot=P[s.world]&&(P[s.world][s.place]||Object.values(P[s.world])[0]);if(!spot)return;
  const cast=heroes.filter(h=>h.onMap);if(!cast.length)return;
  const [sx,sz]=open_(root,T,spot[0],spot[1]);
