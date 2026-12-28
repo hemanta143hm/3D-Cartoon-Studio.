@@ -10,7 +10,7 @@ function fromCamera(c){const d=c.getWorldDirection(c.position.clone()),p=c.posit
  return{x:p.x+d.x*dist,y:3,z:p.z+d.z*dist,dist,yaw:Math.atan2(-d.x,-d.z),pitch:clamp(Math.asin(clamp(-d.y,-1,1)),.03,1.5)}}
 const previous=window.cinemaTick;
 window.cinemaTick=(scene,camera,heroes,world,T)=>{previous?.(scene,camera,heroes,world,T);cam=camera;
- if(auto||(window.moviePlaying&&window.aiShoot!==false)){map=null;view=null;return}
+ if(window.aiShoot||auto||(window.moviePlaying&&window.aiShoot!==false)){map=null;view=null;return}
  if(world!==map||!view){map=world;view=load(world)||fromCamera(camera)}
  const flat=Math.cos(view.pitch)*view.dist;
  camera.position.set(view.x+Math.sin(view.yaw)*flat,view.y+Math.sin(view.pitch)*view.dist,view.z+Math.cos(view.yaw)*flat);

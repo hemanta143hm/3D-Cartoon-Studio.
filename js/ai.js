@@ -246,26 +246,29 @@ async function runScene(s){const st=S(),[w,inside]=s.world.split('_');st.setWorl
   c.divideScalar(cast.length+(ext?1:0)||1);
   const l=lines[n];if(l&&k*len>=at&&!window.speaking){if(ids.includes(l.id)){st.selectHero(l.id);st.speak(l.text)}else if(ext&&l.id==='imported'){speechSynthesis.speak(new SpeechSynthesisUtterance(l.text))}at+=1500+l.text.length*90;n++}
   const size=new st.THREE.Box3();cast.forEach(a=>size.expandByObject(st.heroes[a.id].root));if(ext)size.expandByObject(st.imported);const tall=size.isEmpty()?10:size.max.y-size.min.y;
-  // AI-selected cinematic camera director.
+  // AI cinematic director: every shot has continuous camera movement.
   const mode=String(s.camera||'wide').toLowerCase();
+  const phase=k*Math.PI*2;
   let d=tall*4.2,height=tall*1.5,ang=0,side=0;
-  if(mode==='close'){d=tall*2.05;height=tall*.95}
-  else if(mode==='wide'){d=tall*5.5;height=tall*2.1}
-  else if(mode==='orbit'){d=tall*4.1;height=tall*1.6;ang=k*Math.PI*2}
-  else if(mode==='low'){d=tall*3.3;height=tall*.38}
-  else if(mode==='high'){d=tall*4.2;height=tall*5}
-  else if(mode==='tracking'){d=tall*3.2;height=tall*1.45;ang=-.35}
-  else if(mode==='over_shoulder'){d=tall*2.7;height=tall*1.25;side=tall*1.15;ang=.45}
-  else if(mode==='dramatic'){d=tall*2.8;height=tall*2.8;ang=-.55}
-  else if(mode==='reveal'){d=tall*5.8;height=tall*3.2;ang=(k-.5)*.9}
-  // Keep the camera focused on the active cast throughout the scene.
+  if(mode==='close'){d=tall*2.05;height=tall*.95;ang=Math.sin(phase)*.18}
+  else if(mode==='wide'){d=tall*5.5;height=tall*2.1;ang=Math.sin(phase*.5)*.24;side=Math.sin(phase*.5)*tall*.22}
+  else if(mode==='orbit'){d=tall*4.1;height=tall*1.6;ang=phase}
+  else if(mode==='low'){d=tall*3.3;height=tall*.38;ang=Math.sin(phase*.5)*.3}
+  else if(mode==='high'){d=tall*4.2;height=tall*5;ang=Math.sin(phase*.5)*.2}
+  else if(mode==='tracking'){d=tall*3.2;height=tall*1.45;ang=-.48+k*.96;side=Math.sin(phase)*tall*.18}
+  else if(mode==='over_shoulder'){d=tall*2.7;height=tall*1.25;side=tall*(1.05+Math.sin(phase)*.12);ang=.45+Math.sin(phase*.5)*.12}
+  else if(mode==='dramatic'){d=tall*2.8;height=tall*2.8;ang=-.55+Math.sin(phase)*.24}
+  else if(mode==='reveal'){d=tall*(6.1-1.15*k);height=tall*(3.35-.45*k);ang=(k-.5)*1.05}
+  const dolly=mode==='reveal'?1:1-.055*Math.sin(k*Math.PI);
+  d*=dolly;
   const targetY=c.y+tall*.62;
-  st.camera.position.set(
+  const desired=new st.THREE.Vector3(
    c.x+Math.sin(ang)*d+Math.cos(ang)*side,
    targetY+height-tall*.62,
    c.z+Math.cos(ang)*d-Math.sin(ang)*side
   );
-  st.camera.lookAt(c.x,targetY,c.z);
+  st.camera.position.lerp(desired,.22);
+  st.camera.lookAt(c.x+Math.sin(phase*.5)*tall*.035,targetY,c.z+Math.cos(phase*.5)*tall*.035);
   fade(st,Math.max(0,1-k*len/600,1-(1-k)*len/600))});
  while(playing&&window.speaking)await new Promise(r=>setTimeout(r,100));
  for(const a of cast){st.selectHero(a.id);st.action('idle')}}
@@ -273,9 +276,9 @@ let veil;function fade(st,o){const T=st.THREE,cam=st.camera;
  if(!veil){veil=new T.Mesh(new T.PlaneGeometry(20,20),new T.MeshBasicMaterial({color:0,transparent:true,depthTest:false,depthWrite:false,fog:false}));veil.renderOrder=999;veil.frustumCulled=false}
  let root=st.heroes[0].root;while(root.parent)root=root.parent;if(veil.parent!==root)root.add(veil);
  veil.material.opacity=o;veil.visible=o>0;veil.quaternion.copy(cam.quaternion);veil.position.copy(cam.position).add(new T.Vector3(0,0,-(cam.near+.5)).applyQuaternion(cam.quaternion))}
-async function play(rec){if(playing||!scenes.length)return status('Pehle scenes banao.');playing=true;window.moviePlaying=true;$('textVideoStop').disabled=false;$('textVideoStart').disabled=true;
+async function play(rec){if(playing||!scenes.length)return status('Pehle scenes banao.');playing=true;window.moviePlaying=true;window.aiShoot=true;$('textVideoStop').disabled=false;$('textVideoStart').disabled=true;
  try{if(rec){S().startRecording();if(!S().recording)throw new Error('Recording start nahi hui.')}for(const [i,s] of scenes.entries()){if(!playing)break;status(`Scene ${i+1}/${scenes.length}`);await runScene(s)}status('Done')}
- catch(e){status(e.message)}playing=false;window.moviePlaying=false;$('textVideoStop').disabled=true;$('textVideoStart').disabled=false;if(veil)veil.visible=false;if(rec&&S().recording)S().stopRecording()}
+ catch(e){status(e.message)}playing=false;window.moviePlaying=false;window.aiShoot=false;$('textVideoStop').disabled=true;$('textVideoStart').disabled=false;if(veil)veil.visible=false;if(rec&&S().recording)S().stopRecording()}
 const aiPlay=$('aiPlay'),aiRec=$('aiRec');if(aiPlay)aiPlay.onclick=()=>play(false);if(aiRec)aiRec.onclick=()=>play(true);preview.onclick=()=>play(false);
 if(A)addEventListener('click',e=>{const id=e.target.closest?.('button')?.id;
  if(!['textVideoGenerate','textVideoStart','textVideoStop'].includes(id))return;e.stopImmediatePropagation();

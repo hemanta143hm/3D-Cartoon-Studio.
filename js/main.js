@@ -12134,7 +12134,7 @@ if(h.action==="idle"){
  });
 }
 h.root.position.y=h.userData.groundY+heroVerticalOffset;
-if(h.talkUntil>now)h.mouth.scale.y=Math.max(.055,Math.min(.12,window.mouthLevel??(.075+Math.abs(Math.sin(t*12))*.035)))});if(scene.userData.worlds?.village?.visible){natureUpdateAccumulator+=dt;if(natureUpdateAccumulator>=1/20){updateVillageNature(natureUpdateAccumulator,now);natureUpdateAccumulator=0}}else{natureUpdateAccumulator=0}if(follow&&selected>=0&&heroes[selected]?.onMap){const p=heroes[selected].root.position,k=1-Math.exp(-3*dt);const desired=p.clone().add(followOffset.clone().multiplyScalar(farFollow?1.8:1));camera.position.lerp(desired,k);camera.lookAt(p.x,p.y+4,p.z)}window.cinemaTick?.(scene,camera,heroes,world,THREE);renderer.render(scene,camera)}
+if(h.talkUntil>now)h.mouth.scale.y=Math.max(.055,Math.min(.12,window.mouthLevel??(.075+Math.abs(Math.sin(t*12))*.035)))});if(scene.userData.worlds?.village?.visible){natureUpdateAccumulator+=dt;if(natureUpdateAccumulator>=1/20){updateVillageNature(natureUpdateAccumulator,now);natureUpdateAccumulator=0}}else{natureUpdateAccumulator=0}if(follow&&selected>=0&&heroes[selected]?.onMap&&!window.aiShoot){const p=heroes[selected].root.position,k=1-Math.exp(-3*dt);const desired=p.clone().add(followOffset.clone().multiplyScalar(farFollow?1.8:1));camera.position.lerp(desired,k);camera.lookAt(p.x,p.y+4,p.z)}window.cinemaTick?.(scene,camera,heroes,world,THREE);renderer.render(scene,camera)}
 
 function createSkySystem(){
  const skyGroup=new THREE.Group();
