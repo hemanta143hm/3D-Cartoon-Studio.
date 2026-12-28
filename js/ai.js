@@ -68,6 +68,10 @@ AUTONOMOUS AI MOVIE DIRECTOR MODE:
 12. Use only locations and features that actually exist in the selected map. Never invent a building or claim an unavailable interaction.
 13. Maintain story continuity: remember where characters were in the previous scene and plan their next movement logically.
 14. Make cinematic decisions independently while keeping the user's requested story and characters unchanged.
+15. Every NEW scene must contain 2 to 4 planned camera shots in shots. Each shot has at (0 to 1), angle (0 to 360), height (2 to 50), distance (6 to 80), and on (actor id or null).
+16. Plan shots chronologically. Vary angles and distances for location establishing, expressions, movement tracking and reveals.
+17. Keep camera positions in open space. Never deliberately place cameras inside buildings, walls, trees or solid objects.
+18. Use scanned map object names and coordinates to select real locations. Do not invent locations.
 `;
 
 const ACTIONS=['idle','walk','run','dance','jump','wave','talk','laugh','clap','cheer','bow','think','sneak','sleep','spin','eat','drink','hold','hug'];
@@ -78,11 +82,11 @@ const status=t=>$('textVideoStatus').textContent=t;
 const pending={};let seq=0;
 window.onGemini=(id,ok,text)=>{const p=pending[id];delete pending[id];p&&(ok?p[0](text):p[1](new Error(text)))};
 const ask=p=>new Promise((ok,no)=>{if(!A)return no(new Error('Gemini sirf Android app mein chalta hai.'));const id=++seq;pending[id]=[ok,no];A.gemini(id,p+(window.EPISODE_GUIDE||''))});
-const rules=()=>`Return ONLY JSON {"scenes":[{"title":"","world":"","seconds":8,"camera":"wide|close|orbit|low|high|tracking|over_shoulder|dramatic|reveal","actors":[{"id":0,"x":0,"z":0,"toX":0,"toZ":0,"action":"","emotion":"happy|sad|angry|surprised"}],"lines":[{"id":0,"text":"Hindi in Devanagari"}]}]}.
+const rules=()=>`Return ONLY JSON {"scenes":[{"title":"","world":"","seconds":8,"camera":"wide|close|orbit|low|high|tracking|over_shoulder|dramatic|reveal","actors":[{"id":0,"x":0,"z":0,"toX":0,"toZ":0,"action":"","emotion":"happy|sad|angry|surprised"}],"lines":[{"id":0,"text":"Hindi in Devanagari"}],"shots":[{"at":0,"angle":0,"height":10,"distance":24,"on":null},{"at":0.5,"angle":90,"height":7,"distance":12,"on":0}]}]}.
 world is one of ${WORLDS}
 ${NEW_VILLAGE_LOCATION_GUIDE} ${FARM_LOCATION_GUIDE} ${RESTAURANT_HOTEL_LOCATION_GUIDE} ${RAILWAY_JUNCTION_LOCATION_GUIDE} ${TEMPLE_FAIR_LOCATION_GUIDE} ${ZOO_LOCATION_GUIDE} ${RAILWAY_CROSSING_LOCATION_GUIDE} ${SHOPPING_STREET_LOCATION_GUIDE} ${TRANSPORT_LOCATION_GUIDE} ${SPORTS_LOCATION_GUIDE} ${MUSEUM_LOCATION_GUIDE} ${CONSTRUCTION_LOCATION_GUIDE} ${FIRE_RESCUE_LOCATION_GUIDE} ${METRO_CITY_LOCATION_GUIDE} ${COLLEGE_LOCATION_GUIDE} ${SHOPPING_MALL_LOCATION_GUIDE} ${WEDDING_LOCATION_GUIDE} ${AMUSEMENT_PARK_LOCATION_GUIDE} ${POLICE_STATION_LOCATION_GUIDE} ${HOSPITAL_LOCATION_GUIDE} ${RAILWAY_LOCATION_GUIDE} ${AIRPORT_LOCATION_GUIDE}. AIRPORT FLIGHT DIRECTOR: Plan a connected airport journey: terminal check-in, security, departure lounge, boarding gate, aircraft boarding, runway taxi, takeoff, aerial flight and landing. Vary camera modes for runway wide shots, cockpit close-ups, cabin conversations, window views and aerial tracking. Do not claim characters are seated unless a supported seated pose is implemented. FOREST LOCATIONS: waterfall (0,-30), river (0,-12), bridge (0,-12), cave (28,-30), trail (0,18), ranger hut (-34,34), campsite (19,34), deer (-25,22), rabbits (26,20). Use forest for jungle and wildlife stories. action is one of ${ACTIONS}. x,z,toX,toZ are between -30 and 30; keep actors at least 8 apart except hug pairs: create two actors with action hug, positioned 1.3 units apart and facing each other. Use only these character ids: ${S().heroes.map((h,i)=>i+'='+(h.name||'Hero '+(i+1))).join('; ')}${S().imported?'; "imported"=user ka imported model (id string)':''}. Max 4 actors per scene. No other features exist.`;
 const cleanJSON=t=>{if(typeof t!=='string')throw new Error('AI response text nahi hai.');const v=t.replace(/```json|```/gi,'').trim();const a=v.indexOf('{'),b=v.lastIndexOf('}');if(a<0||b<a)throw new Error('AI ne valid JSON nahi diya.');return JSON.parse(v.slice(a,b+1))};
-const parse=t=>{const j=typeof t==='string'?cleanJSON(t):t;const l=Array.isArray(j)?j:(j.scenes||[j]);if(!Array.isArray(l)||!l.length||!l.every(s=>s&&WORLDS.includes(s.world)&&Array.isArray(s.actors)&&s.actors.length<=4&&s.actors.every(a=>a&&['x','z','toX','toZ'].every(k=>a[k]===undefined||Number.isFinite(a[k]))&&(typeof a.id==='number'||a.id==='imported'))&&(s.lines===undefined||Array.isArray(s.lines)&&s.lines.every(l=>typeof l?.text==='string'))))throw new Error('AI ka jawab sahi format mein nahi tha. Dobara try karo.');return l};
+const parse=t=>{const j=typeof t==='string'?cleanJSON(t):t;const l=Array.isArray(j)?j:(j.scenes||[j]);if(!Array.isArray(l)||!l.length||!l.every(s=>s&&WORLDS.includes(s.world)&&Array.isArray(s.actors)&&s.actors.length<=4&&s.actors.every(a=>a&&['x','z','toX','toZ'].every(k=>a[k]===undefined||Number.isFinite(a[k]))&&(typeof a.id==='number'||a.id==='imported'))&&(s.lines===undefined||Array.isArray(s.lines)&&s.lines.every(l=>typeof l?.text==='string'))&&(s.shots===undefined||Array.isArray(s.shots)&&s.shots.length>=2&&s.shots.length<=4&&s.shots.every(q=>q&&Number.isFinite(q.at)&&q.at>=0&&q.at<=1&&Number.isFinite(q.angle)&&Number.isFinite(q.height)&&Number.isFinite(q.distance)&&(q.on===undefined||q.on===null||typeof q.on==='number'||typeof q.on==='string')))))throw new Error('AI ka jawab sahi format mein nahi tha. Dobara try karo.');return l};
 function render(){
  $('textVideoSceneList').replaceChildren(...scenes.map((s,i)=>{
   const d=document.createElement('details'),h=document.createElement('summary');
@@ -97,12 +101,12 @@ function render(){
   const cams=['wide','close','orbit','low','high','tracking','over_shoulder','dramatic','reveal'];
   cams.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;camera.append(o)});
   camera.value=cams.includes(s.camera)?s.camera:'wide';
-  t.rows=10;t.style.width='100%';t.value=JSON.stringify({actors:s.actors,lines:s.lines||[]},null,2);
+  t.rows=10;t.style.width='100%';t.value=JSON.stringify({actors:s.actors,lines:s.lines||[],...(s.shots?{shots:s.shots}:{})},null,2);
   save.textContent='Save scene';re.textContent='♻ Regenerate scene';
   save.onclick=()=>{
    try{
     const edited=JSON.parse(t.value);
-    const candidate={...s,title:title.value.trim()||`Scene ${i+1}`,world:world.value,seconds:Math.max(3,Math.min(60,Number(seconds.value)||8)),camera:camera.value,actors:edited.actors,lines:edited.lines};
+    const candidate={...s,title:title.value.trim()||`Scene ${i+1}`,world:world.value,seconds:Math.max(3,Math.min(60,Number(seconds.value)||8)),camera:camera.value,actors:edited.actors,lines:edited.lines,...(edited.shots?{shots:edited.shots}:{})};
     scenes[i]=parse({scenes:[candidate]})[0];
     render();status(`Scene ${i+1} saved.`);
    }catch(e){status('Save error: '+e.message)}
@@ -110,7 +114,7 @@ function render(){
   re.onclick=async()=>{
    re.disabled=true;status('Scene regenerate ho raha hai…');
    try{
-    const edited={...s,title:title.value,world:world.value,seconds:Number(seconds.value)||8,camera:camera.value,actors:JSON.parse(t.value).actors,lines:JSON.parse(t.value).lines};
+    const edited={...s,title:title.value,world:world.value,seconds:Number(seconds.value)||8,camera:camera.value,actors:JSON.parse(t.value).actors,lines:JSON.parse(t.value).lines,...(JSON.parse(t.value).shots?{shots:JSON.parse(t.value).shots}:{})};
     scenes[i]=parse(await ask(`${rules()}\nStory: ${prompt_}\nRewrite only scene ${i+1}. Preserve story continuity. Current scene: ${JSON.stringify(edited)}. Return exactly one scene in {"scenes":[...]}.`))[0];
     render();status(`Scene ${i+1} regenerated.`);
    }catch(e){status(e.message);re.disabled=false}
@@ -158,7 +162,7 @@ async function make(){
     previousScenes:scenes.slice(-8).map((x,i)=>({
      scene:scenes.length-Math.min(8,scenes.length)+i+1,
      title:x.title,world:x.world,seconds:x.seconds,
-     camera:x.camera,actors:x.actors,lines:x.lines
+     camera:x.camera,actors:x.actors,lines:x.lines,shots:x.shots
     })),
     continuityRules:[
      'Continue immediately after the last scene.',
