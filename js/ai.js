@@ -21,6 +21,7 @@ const SHOPPING_MALL_LOCATION_GUIDE="For shopping mall stories use locations: mai
 const WEDDING_LOCATION_GUIDE="For wedding stories use locations: grand_entrance, palace_hall, wedding_stage, varmala_area, mandap, guest_seating, dining_hall, wedding_kitchen, food_counters, fountain, flower_garden, parking_area. Plan Indian wedding events with bride, groom, family, guests, decorators and caterers. Include baraat arrival, welcome, varmala, mandap ceremony, family photos and dining. Keep scenes within the wedding palace.";
 const AMUSEMENT_PARK_LOCATION_GUIDE="For amusement park stories use locations: entrance, ticket_counter, ferris_wheel, roller_coaster, coaster_track, merry_go_round, water_ride, splash_pool, arcade, food_stalls, picnic_area, garden. Use ride operators, visitors, families and food vendors. Create connected scenes for ticket buying, rides, games, snacks and park exploration. Ferris wheel rotates and roller coaster cart moves. Do not claim unsupported ride seating or character interactions.";
 const WORLDS=["railwayjunction",'templefair','zoo','railwaycrossing','shoppingstreet','transport','sports','museum','construction','firestation','metro','college','shoppingmall','wedding','amusement','restaurant','farm','airport','railway','hospital','police','village','city','beach','horror','school','market','newvillage','forest','horror_inside','school_inside'];
+const ACTUAL_WORLDS=WORLDS.filter(w=>!w.endsWith('_inside'));
 
 const NEW_VILLAGE_LOCATION_GUIDE = `
 NEWVILLAGE MAP - EXACT SCENE LOCATIONS:
@@ -89,6 +90,141 @@ const ask=p=>new Promise((ok,no)=>{if(!A)return no(new Error('Gemini sirf Androi
 const rules=()=>`Return ONLY JSON {"scenes":[{"title":"","world":"","seconds":8,"camera":"wide|close|orbit|low|high|tracking|over_shoulder|dramatic|reveal","actors":[{"id":0,"x":0,"z":0,"toX":0,"toZ":0,"action":"","emotion":"happy|sad|angry|surprised"}],"lines":[{"id":0,"text":"Hindi in Devanagari"}],"shots":[{"at":0,"angle":0,"height":10,"distance":24,"on":null},{"at":0.5,"angle":90,"height":7,"distance":12,"on":0}]}]}.
 world is one of ${WORLDS}
 ${NEW_VILLAGE_LOCATION_GUIDE} ${FARM_LOCATION_GUIDE} ${RESTAURANT_HOTEL_LOCATION_GUIDE} ${RAILWAY_JUNCTION_LOCATION_GUIDE} ${TEMPLE_FAIR_LOCATION_GUIDE} ${ZOO_LOCATION_GUIDE} ${RAILWAY_CROSSING_LOCATION_GUIDE} ${SHOPPING_STREET_LOCATION_GUIDE} ${TRANSPORT_LOCATION_GUIDE} ${SPORTS_LOCATION_GUIDE} ${MUSEUM_LOCATION_GUIDE} ${CONSTRUCTION_LOCATION_GUIDE} ${FIRE_RESCUE_LOCATION_GUIDE} ${METRO_CITY_LOCATION_GUIDE} ${COLLEGE_LOCATION_GUIDE} ${SHOPPING_MALL_LOCATION_GUIDE} ${WEDDING_LOCATION_GUIDE} ${AMUSEMENT_PARK_LOCATION_GUIDE} ${POLICE_STATION_LOCATION_GUIDE} ${HOSPITAL_LOCATION_GUIDE} ${RAILWAY_LOCATION_GUIDE} ${AIRPORT_LOCATION_GUIDE}. AIRPORT FLIGHT DIRECTOR: Plan a connected airport journey: terminal check-in, security, departure lounge, boarding gate, aircraft boarding, runway taxi, takeoff, aerial flight and landing. Vary camera modes for runway wide shots, cockpit close-ups, cabin conversations, window views and aerial tracking. Do not claim characters are seated unless a supported seated pose is implemented. FOREST LOCATIONS: waterfall (0,-30), river (0,-12), bridge (0,-12), cave (28,-30), trail (0,18), ranger hut (-34,34), campsite (19,34), deer (-25,22), rabbits (26,20). Use forest for jungle and wildlife stories. action is one of ${ACTIONS}. x,z,toX,toZ must remain inside the scanned active-world map bounds; keep actors at least 8 apart except hug pairs: create two actors with action hug, positioned 1.3 units apart and facing each other. Use only these character ids: ${S().heroes.map((h,i)=>i+'='+(h.name||'Hero '+(i+1))).join('; ')}${S().imported?'; "imported"=user ka imported model (id string)':''}. Max 4 actors per scene. No other features exist.`;
+
+async function surveyStoryMaps(){
+ const st=S(),actual=ACTUAL_WORLDS;
+ status('AI poori story padhkar maps select kar raha hai…');
+
+ const plan=cleanJSON(await ask(
+  `${rules()}
+You are the map director. Read the COMPLETE story carefully.
+Choose EVERY actual map needed anywhere in this story.
+You may choose from 1 to ${actual.length} maps.
+Available exact map IDs: ${actual.join(', ')}.
+Return ONLY JSON: {"maps":["exact_map_id","exact_map_id"]}.
+Use exact lowercase IDs only. Do not include horror_inside or school_inside;
+those are interior modes of horror and school.
+Do not omit a map needed for any story event.
+Story: ${prompt_}`
+ ));
+
+ const selected=Array.isArray(plan.maps)
+  ? [...new Set(plan.maps.map(x=>String(x).trim().toLowerCase()).filter(x=>actual.includes(x)))]
+  : [];
+
+ if(!selected.length)
+  throw new Error('AI ne valid story maps select nahi kiye. Dobara try karo.');
+
+ if(selected.length>actual.length)
+  throw new Error('Map selection limit invalid hai.');
+
+ const originalWorld=st.world;
+ const camera=st.camera;
+ const savedPosition=camera.position.clone();
+ const savedQuaternion=camera.quaternion.clone();
+ const savedUp=camera.up.clone();
+ const savedFov=camera.fov;
+ const savedZoom=camera.zoom;
+ const wasHorror=!!st.scene.userData.horrorInteriorMode;
+ const wasSchool=!!st.scene.userData.schoolInteriorMode;
+ const output=[];
+
+ try{
+  for(let i=0;i<selected.length;i++){
+   const w=selected[i];
+   status(`AI map survey ${i+1}/${selected.length}: ${w}`);
+
+   st.setWorld(w);
+   await new Promise(resolve=>setTimeout(resolve,350));
+
+   const root=st.scene.userData.worlds?.[w];
+   if(!root)
+    throw new Error('Map load/survey failed: '+w);
+
+   root.updateMatrixWorld(true);
+   const bounds=new st.THREE.Box3().setFromObject(root);
+   if(bounds.isEmpty())
+    throw new Error('Map bounds nahi mile: '+w);
+
+   const minX=bounds.min.x,maxX=bounds.max.x;
+   const minZ=bounds.min.z,maxZ=bounds.max.z;
+   const width=Math.max(1,maxX-minX);
+   const depth=Math.max(1,maxZ-minZ);
+   const found=[],seen=new Set();
+
+   // Read existing visible meshes only. No mesh or geometry is created.
+   root.traverse(o=>{
+    if(!o.isMesh||o.isInstancedMesh||!o.visible)return;
+
+    const b=new st.THREE.Box3().setFromObject(o);
+    if(b.isEmpty())return;
+
+    const dx=b.max.x-b.min.x;
+    const dz=b.max.z-b.min.z;
+    const dy=b.max.y-b.min.y;
+
+    if(dy<.8||dx<.7||dz<.7)return;
+    if(dx>75||dz>75||dx*dz>2200)return;
+
+    const x=(b.min.x+b.max.x)/2;
+    const z=(b.min.z+b.max.z)/2;
+    if(x<minX-2||x>maxX+2||z<minZ-2||z>maxZ+2)return;
+
+    let parent=o;
+    while(parent&&parent!==root&&!parent.name)parent=parent.parent;
+
+    const name=String(
+     o.userData?.locationName||parent?.name||o.geometry?.type||'map object'
+    ).replace(/[|,\n]/g,' ').slice(0,28);
+
+    const key=[name,Math.round(x/2),Math.round(z/2)].join(':');
+    if(seen.has(key))return;
+    seen.add(key);
+    found.push({name,x,z,dx,dz,dy});
+   });
+
+   const zones=[];
+   for(let iz=0;iz<4;iz++){
+    for(let ix=0;ix<4;ix++){
+     const x1=minX+width*ix/4;
+     const x2=minX+width*(ix+1)/4;
+     const z1=minZ+depth*iz/4;
+     const z2=minZ+depth*(iz+1)/4;
+
+     const items=found
+      .filter(o=>o.x>=x1&&o.x<=x2&&o.z>=z1&&o.z<=z2)
+      .sort((a,b)=>(b.dx*b.dz+b.dy)-(a.dx*a.dz+a.dy))
+      .slice(0,6)
+      .map(o=>`${o.name}@${Math.round(o.x)},${Math.round(o.z)}(${Math.round(o.dx)}x${Math.round(o.dz)}x${Math.round(o.dy)})`);
+
+     zones.push(`Z${iz*4+ix+1}[x${Math.round(x1)}..${Math.round(x2)},z${Math.round(z1)}..${Math.round(z2)}]: ${items.join('; ')||'open area'}`);
+    }
+   }
+
+   output.push(
+    `${w}: BOUNDS x${Math.round(minX)}..${Math.round(maxX)}, z${Math.round(minZ)}..${Math.round(maxZ)}; SIZE ${Math.round(width)}x${Math.round(depth)}; OBJECTS ${found.length}; ${zones.join(' | ')}`
+   );
+  }
+
+  window.ACTIVE_MAP_SURVEY=output.join('\n');
+  status(`Survey complete: ${selected.length} maps, ${output.length} map reports.`);
+ }finally{
+  // Restore original map, interior mode and exact camera state.
+  st.setWorld(originalWorld);
+
+  if(wasHorror&&originalWorld==='horror')st.enterHorrorInterior();
+  if(wasSchool&&originalWorld==='school')st.enterSchoolInterior();
+
+  camera.position.copy(savedPosition);
+  camera.quaternion.copy(savedQuaternion);
+  camera.up.copy(savedUp);
+  camera.fov=savedFov;
+  camera.zoom=savedZoom;
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld(true);
+ }
+}
+
 const cleanJSON=t=>{if(typeof t!=='string')throw new Error('AI response text nahi hai.');let v=t.replace(/```(?:json)?/gi,'').trim();const a=v.indexOf('{'),b=v.lastIndexOf('}');if(a<0||b<a)throw new Error('AI ne valid JSON nahi diya.');v=v.slice(a,b+1).replace(/,\s*([}\]])/g,'$1');return JSON.parse(v)};
 const parse=t=>{const j=typeof t==='string'?cleanJSON(t):t;const l=Array.isArray(j)?j:(j.scenes||[j]);if(!Array.isArray(l)||!l.length||!l.every(s=>s&&WORLDS.includes(s.world)&&Array.isArray(s.actors)&&s.actors.length<=4&&s.actors.every(a=>a&&['x','z','toX','toZ'].every(k=>a[k]===undefined||Number.isFinite(a[k]))&&(typeof a.id==='number'||a.id==='imported'))&&(s.lines===undefined||Array.isArray(s.lines)&&s.lines.every(l=>typeof l?.text==='string'))&&(s.shots===undefined||Array.isArray(s.shots)&&s.shots.length>=2&&s.shots.length<=4&&s.shots.every(q=>q&&Number.isFinite(q.at)&&q.at>=0&&q.at<=1&&Number.isFinite(q.angle)&&Number.isFinite(q.height)&&Number.isFinite(q.distance)&&(q.on===undefined||q.on===null||typeof q.on==='number'||typeof q.on==='string')))))throw new Error('AI ka jawab sahi format mein nahi tha. Dobara try karo.');return l};
 function render(){
@@ -133,6 +269,7 @@ async function make(){
  const resume=!!(scenes.length&&prompt_===requestedPrompt&&plannedTotal>scenes.length);
  if(!resume){
   prompt_=requestedPrompt;
+  window.ACTIVE_MAP_SURVEY='';
   scenes=[];
   plannedTotal=0;
   render();
@@ -145,9 +282,10 @@ async function make(){
  startBtn.disabled=true;
  try{
   if(!plannedTotal){
+   await surveyStoryMaps();
    status('AI Director story analyze kar raha hai…');
    const firstRaw=cleanJSON(await ask(
-    `${rules()}\nYou are an AI movie director. Analyze the complete story and decide the natural number of scenes needed. Do not use a fixed scene count. Return JSON only: {"totalScenes":number,"scenes":[first batch]}. totalScenes must be an integer between 1 and 300. Generate exactly the first 3 scenes, or all scenes if totalScenes is below 3. Maintain story continuity. Story: ${prompt_}`
+    `${rules()}\nYou are an AI movie director. Analyze the complete story and decide the natural number of scenes needed. Do not use a fixed scene count. Return JSON only: {"totalScenes":number,"scenes":[first batch]}. totalScenes must be an integer between 1 and 300. Generate exactly the first 3 scenes, or all scenes if totalScenes is below 3. Maintain story continuity. Use the surveyed maps and their actual locations. Story: ${prompt_}`
    ));
    const total=Number(firstRaw.totalScenes);
    if(!Number.isInteger(total)||total<1||total>300)

@@ -2,7 +2,7 @@
 (()=>{
 const poses=new WeakMap();let speaker=null,T;
 const baseGuide=window.EPISODE_GUIDE||'';
-const read=()=>{try{const w=window.studio?.world||'';return(localStorage.getItem('survey')||'').split('\\n').filter(x=>x.startsWith(w+':')).join('\\n')}catch(e){return''}};
+const read=()=>String(window.ACTIVE_MAP_SURVEY||'');
 const guide=()=>{window.EPISODE_GUIDE=baseGuide+`\nYOU control the camera. In every scene add "shots":[{"at":0..1,"angle":degrees around the subject 0..360,"height":2..50,"distance":6..80,"on":actor id or null for the whole group}] with 2-4 shots. Use close (distance 8-12, height 5) for the speaker.`+(read()?`\nCOMPLETE ACTIVE MAP SURVEY: map boundaries, 4x4 area grid, object names and exact world coordinates are listed below. Understand the WHOLE map, not only its centre. Plan scenes in different occupied grid areas, travel between distant locations when the story requires it, and never remain confined to one small area. Never place actors or cameras inside scanned solid objects:\n${read()}`:'')};
 guide();
 function smooth(h){if(!h.arms)return;const joints=[...h.arms,...(h.elbows||[]),...(h.legs||[]),...(h.knees||[]),h.head,h.body].filter(Boolean);let old=poses.get(h);
