@@ -272,7 +272,12 @@ class MainActivity : ComponentActivity() {
             legacy = null
         }
 
+        private var attached: Pair<String, String>? = null
+        @JavascriptInterface fun setAudio(data: String, mime: String) { attached = mime to data }
+
         @JavascriptInterface fun gemini(id: Int, prompt: String) {
+            val audio = attached
+            attached = null
             thread {
                 var ok = false
                 var responseText = ""
@@ -295,9 +300,9 @@ class MainActivity : ComponentActivity() {
 
                         val body = JSONObject()
                             .put("contents", JSONArray().put(
-                                JSONObject().put("parts", JSONArray().put(
-                                    JSONObject().put("text", prompt)
-                                ))
+                                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)).also { parts ->
+                                    audio?.let { parts.put(JSONObject().put("inline_data", JSONObject().put("mime_type", it.first).put("data", it.second))) }
+                                })
                             ))
                             .put("generationConfig",
                                 JSONObject().put("responseMimeType", "application/json")

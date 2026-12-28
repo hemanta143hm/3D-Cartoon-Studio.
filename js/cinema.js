@@ -25,7 +25,7 @@ window.cinemaTick=(scene,camera,heroes,world,lib)=>{if(!window.moviePlaying)retu
  sounds(cast)};
 // soft generated background music, mixed into the recording
 let timer=null,step=0;
-setInterval(()=>{const out=window.audioDest;if(!window.moviePlaying){clearInterval(timer);timer=null;return}if(timer||!out)return;
+setInterval(()=>{const out=window.audioDest;if(!window.moviePlaying||window.noMusic){clearInterval(timer);timer=null;return}if(timer||!out)return;
  const ctx=out.context;ctx.resume();timer=setInterval(()=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.type='triangle';o.frequency.value=[262,330,392,330,294,349,440,349][step++%8];
  g.gain.setValueAtTime(window.speaking?.012:.035,t);g.gain.exponentialRampToValueAtTime(.001,t+.55);o.connect(g);g.connect(out);g.connect(ctx.destination);o.start(t);o.stop(t+.6)},600)},500);
 // sound effects: footsteps, jump, clap (mixed into the recording)
