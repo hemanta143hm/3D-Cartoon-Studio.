@@ -1587,22 +1587,7 @@ function createVillageScenicNature(root){
  river.receiveShadow=true;
  root.add(river);
 
- // Sandy sunrise beach beside the river mouth.
- const beach=group(root,57,0,12);
- const sand=mesh(beach,new THREE.CircleGeometry(17,48),
-  "#e8ce91",0,.10,0);
- sand.rotation.x=-Math.PI/2;
- sand.scale.set(1.25,.85,1.0);
- for(let i=0;i<18;i++){
-  const x=-13+(i%6)*5.0;
-  const z=-7+Math.floor(i/6)*7.0;
-  const shell=sphere(beach,x,.22,z,.22,
-   ["#f2e5c8","#e6a77d","#fff0d2"][i%3]);
-  shell.scale.set(1.35,.35,.8);
- }
- for(const [x,z,s] of [[-17,-8,1.0],[15,-9,.9],[-12,14,1.1],[13,13,1.0]]){
-  tree(beach,x,z,s);
- }
+ // Extra circular beach patch removed; river and temple retained.
 
  // Sunrise-side riverside temple and its small courtyard.
  const temple=group(root,64,0,43);
