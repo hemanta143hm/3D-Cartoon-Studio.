@@ -93,6 +93,17 @@ ${NEW_VILLAGE_LOCATION_GUIDE} ${FARM_LOCATION_GUIDE} ${RESTAURANT_HOTEL_LOCATION
 
 
 const cleanJSON=t=>{if(typeof t!=='string')throw new Error('AI response text nahi hai.');let v=t.replace(/```(?:json)?/gi,'').trim();const a=v.indexOf('{'),b=v.lastIndexOf('}');if(a<0||b<a)throw new Error('AI ne valid JSON nahi diya.');v=v.slice(a,b+1).replace(/,\s*([}\]])/g,'$1');return JSON.parse(v)};
+
+const askValidated=async p=>{
+ let last;
+ for(let attempt=0;attempt<2;attempt++){
+  const raw=await ask(attempt===0?p:`${p}\nIMPORTANT: Your previous response was invalid JSON. Return ONLY strict valid JSON. Double-quote every property name and string. Do not add markdown, comments or trailing commas. Preserve all requested scenes and fields.`);
+  try{cleanJSON(raw);return raw}
+  catch(e){last=e}
+ }
+ throw new Error('AI ne 2 attempts ke baad bhi valid JSON nahi diya. '+(last?.message||'JSON error'));
+};
+
 const parse=t=>{const j=typeof t==='string'?cleanJSON(t):t;const l=Array.isArray(j)?j:(j.scenes||[j]);if(!Array.isArray(l)||!l.length||!l.every(s=>s&&WORLDS.includes(s.world)&&Array.isArray(s.actors)&&s.actors.length<=4&&s.actors.every(a=>a&&['x','z','toX','toZ'].every(k=>a[k]===undefined||Number.isFinite(a[k]))&&(typeof a.id==='number'||a.id==='imported'))&&(s.lines===undefined||Array.isArray(s.lines)&&s.lines.every(l=>typeof l?.text==='string'))&&(s.shots===undefined||Array.isArray(s.shots)&&s.shots.length>=2&&s.shots.length<=4&&s.shots.every(q=>q&&Number.isFinite(q.at)&&q.at>=0&&q.at<=1&&Number.isFinite(q.angle)&&Number.isFinite(q.height)&&Number.isFinite(q.distance)&&(q.on===undefined||q.on===null||typeof q.on==='number'||typeof q.on==='string')))))throw new Error('AI ka jawab sahi format mein nahi tha. Dobara try karo.');return l};
 function render(){
  $('textVideoSceneList').replaceChildren(...scenes.map((s,i)=>{
@@ -122,7 +133,7 @@ function render(){
    re.disabled=true;status('Scene regenerate ho raha hai…');
    try{
     const edited={...s,title:title.value,world:world.value,seconds:Number(seconds.value)||8,camera:camera.value,actors:JSON.parse(t.value).actors,lines:JSON.parse(t.value).lines,...(JSON.parse(t.value).shots?{shots:JSON.parse(t.value).shots}:{})};
-    scenes[i]=parse(await ask(`${rules()}\nStory: ${prompt_}\nRewrite only scene ${i+1}. Preserve story continuity. Current scene: ${JSON.stringify(edited)}. Return exactly one scene in {"scenes":[...]}.`))[0];
+    scenes[i]=parse(await askValidated(`${rules()}\nStory: ${prompt_}\nRewrite only scene ${i+1}. Preserve story continuity. Current scene: ${JSON.stringify(edited)}. Return exactly one scene in {"scenes":[...]}.`))[0];
     render();status(`Scene ${i+1} regenerated.`);
    }catch(e){status(e.message);re.disabled=false}
   };
@@ -149,7 +160,7 @@ async function make(){
  try{
   if(!plannedTotal){
    status('AI Director story analyze kar raha hai…');
-   const firstRaw=cleanJSON(await ask(
+   const firstRaw=cleanJSON(await askValidated(
     `${rules()}\nYou are an AI movie director. Analyze the complete story and decide the natural number of scenes needed. Do not use a fixed scene count. Return JSON only: {"totalScenes":number,"scenes":[first batch]}. totalScenes must be an integer between 1 and 300. Generate exactly the first 3 scenes, or all scenes if totalScenes is below 3. Maintain story continuity. Use the selected world's location guide and its actual named locations. Story: ${prompt_}`
    ));
    const total=Number(firstRaw.totalScenes);
@@ -178,7 +189,7 @@ async function make(){
      'Resolve earlier events and maintain a logical ending.'
     ]
    };
-   const raw=await ask(
+   const raw=await askValidated(
     `${rules()}\nContinue the SAME movie. Already generated ${scenes.length} of ${plannedTotal} scenes. Generate exactly ${count} NEW scenes. Previous context: ${JSON.stringify(context)}. Preserve identities, relationships, locations and unresolved events. Continue the story naturally toward its ending. Full story: ${prompt_}. Return JSON only: {"scenes":[exactly ${count} scenes]}.`
    );
    const batch=parse(raw);
