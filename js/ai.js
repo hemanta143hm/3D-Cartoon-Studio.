@@ -85,7 +85,7 @@ const ask=p=>new Promise((ok,no)=>{if(!A)return no(new Error('Gemini sirf Androi
 const rules=()=>`Return ONLY JSON {"scenes":[{"title":"","world":"","seconds":8,"camera":"wide|close|orbit|low|high|tracking|over_shoulder|dramatic|reveal","actors":[{"id":0,"x":0,"z":0,"toX":0,"toZ":0,"action":"","emotion":"happy|sad|angry|surprised"}],"lines":[{"id":0,"text":"Hindi in Devanagari"}],"shots":[{"at":0,"angle":0,"height":10,"distance":24,"on":null},{"at":0.5,"angle":90,"height":7,"distance":12,"on":0}]}]}.
 world is one of ${WORLDS}
 ${NEW_VILLAGE_LOCATION_GUIDE} ${FARM_LOCATION_GUIDE} ${RESTAURANT_HOTEL_LOCATION_GUIDE} ${RAILWAY_JUNCTION_LOCATION_GUIDE} ${TEMPLE_FAIR_LOCATION_GUIDE} ${ZOO_LOCATION_GUIDE} ${RAILWAY_CROSSING_LOCATION_GUIDE} ${SHOPPING_STREET_LOCATION_GUIDE} ${TRANSPORT_LOCATION_GUIDE} ${SPORTS_LOCATION_GUIDE} ${MUSEUM_LOCATION_GUIDE} ${CONSTRUCTION_LOCATION_GUIDE} ${FIRE_RESCUE_LOCATION_GUIDE} ${METRO_CITY_LOCATION_GUIDE} ${COLLEGE_LOCATION_GUIDE} ${SHOPPING_MALL_LOCATION_GUIDE} ${WEDDING_LOCATION_GUIDE} ${AMUSEMENT_PARK_LOCATION_GUIDE} ${POLICE_STATION_LOCATION_GUIDE} ${HOSPITAL_LOCATION_GUIDE} ${RAILWAY_LOCATION_GUIDE} ${AIRPORT_LOCATION_GUIDE}. AIRPORT FLIGHT DIRECTOR: Plan a connected airport journey: terminal check-in, security, departure lounge, boarding gate, aircraft boarding, runway taxi, takeoff, aerial flight and landing. Vary camera modes for runway wide shots, cockpit close-ups, cabin conversations, window views and aerial tracking. Do not claim characters are seated unless a supported seated pose is implemented. FOREST LOCATIONS: waterfall (0,-30), river (0,-12), bridge (0,-12), cave (28,-30), trail (0,18), ranger hut (-34,34), campsite (19,34), deer (-25,22), rabbits (26,20). Use forest for jungle and wildlife stories. action is one of ${ACTIONS}. x,z,toX,toZ are between -30 and 30; keep actors at least 8 apart except hug pairs: create two actors with action hug, positioned 1.3 units apart and facing each other. Use only these character ids: ${S().heroes.map((h,i)=>i+'='+(h.name||'Hero '+(i+1))).join('; ')}${S().imported?'; "imported"=user ka imported model (id string)':''}. Max 4 actors per scene. No other features exist.`;
-const cleanJSON=t=>{if(typeof t!=='string')throw new Error('AI response text nahi hai.');const v=t.replace(/```json|```/gi,'').trim();const a=v.indexOf('{'),b=v.lastIndexOf('}');if(a<0||b<a)throw new Error('AI ne valid JSON nahi diya.');return JSON.parse(v.slice(a,b+1))};
+const cleanJSON=t=>{if(typeof t!=='string')throw new Error('AI response text nahi hai.');let v=t.replace(/```(?:json)?/gi,'').trim();const a=v.indexOf('{'),b=v.lastIndexOf('}');if(a<0||b<a)throw new Error('AI ne valid JSON nahi diya.');v=v.slice(a,b+1).replace(/,\s*([}\]])/g,'$1');return JSON.parse(v)};
 const parse=t=>{const j=typeof t==='string'?cleanJSON(t):t;const l=Array.isArray(j)?j:(j.scenes||[j]);if(!Array.isArray(l)||!l.length||!l.every(s=>s&&WORLDS.includes(s.world)&&Array.isArray(s.actors)&&s.actors.length<=4&&s.actors.every(a=>a&&['x','z','toX','toZ'].every(k=>a[k]===undefined||Number.isFinite(a[k]))&&(typeof a.id==='number'||a.id==='imported'))&&(s.lines===undefined||Array.isArray(s.lines)&&s.lines.every(l=>typeof l?.text==='string'))&&(s.shots===undefined||Array.isArray(s.shots)&&s.shots.length>=2&&s.shots.length<=4&&s.shots.every(q=>q&&Number.isFinite(q.at)&&q.at>=0&&q.at<=1&&Number.isFinite(q.angle)&&Number.isFinite(q.height)&&Number.isFinite(q.distance)&&(q.on===undefined||q.on===null||typeof q.on==='number'||typeof q.on==='string')))))throw new Error('AI ka jawab sahi format mein nahi tha. Dobara try karo.');return l};
 function render(){
  $('textVideoSceneList').replaceChildren(...scenes.map((s,i)=>{
@@ -143,20 +143,20 @@ async function make(){
   if(!plannedTotal){
    status('AI Director story analyze kar raha hai…');
    const firstRaw=cleanJSON(await ask(
-    `${rules()}\nYou are an AI movie director. Analyze the complete story and decide the natural number of scenes needed. Do not use a fixed scene count. Return JSON only: {"totalScenes":number,"scenes":[first batch]}. totalScenes must be an integer between 1 and 200. Generate exactly the first 4 scenes, or all scenes if totalScenes is below 4. Maintain story continuity. Story: ${prompt_}`
+    `${rules()}\nYou are an AI movie director. Analyze the complete story and decide the natural number of scenes needed. Do not use a fixed scene count. Return JSON only: {"totalScenes":number,"scenes":[first batch]}. totalScenes must be an integer between 1 and 300. Generate exactly the first 3 scenes, or all scenes if totalScenes is below 3. Maintain story continuity. Story: ${prompt_}`
    ));
    const total=Number(firstRaw.totalScenes);
-   if(!Number.isInteger(total)||total<1||total>200)
+   if(!Number.isInteger(total)||total<1||total>300)
     throw new Error('AI ka scene count invalid hai.');
    plannedTotal=total;
    const first=parse(firstRaw);
-   if(first.length!==Math.min(4,total))
+   if(first.length!==Math.min(3,total))
     throw new Error('First scene batch incomplete hai.');
    scenes.push(...first);
    render();
   }
   while(scenes.length<plannedTotal&&!generationStop){
-   const count=Math.min(4,plannedTotal-scenes.length);
+   const count=Math.min(3,plannedTotal-scenes.length);
    status(`AI Director: ${scenes.length}/${plannedTotal} scenes`);
    const context={
     previousScenes:scenes.slice(-8).map((x,i)=>({
