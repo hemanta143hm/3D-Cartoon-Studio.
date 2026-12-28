@@ -34,6 +34,8 @@ aside.controls > section.panel:first-child .world-selector button[data-world] {
 </style>
 </head>
 <body>
+<div id="welcome" aria-hidden="true" style="position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#101827;color:#ffb84d;font:bold 28px sans-serif;text-align:center;padding:24px;animation:welcomeOut .6s ease 2.4s forwards"><div style="font-size:64px">🎬</div><div>Welcome to Hemant’s Studio</div></div><style>@keyframes welcomeOut{to{opacity:0;visibility:hidden}}</style>
+
 <main class="app">
   <header class="topbar">
     <div><p class="eyebrow">CREATE • DIRECT • ANIMATE • RECORD</p><h1>🎬 3D Cartoon Studio <span>V8 Anime</span></h1></div>
@@ -263,8 +265,12 @@ aside.controls > section.panel:first-child .world-selector button[data-world] {
 <script src="./js/duration.js"></script>
 <script src="./js/bridge.js"></script>
 <script type="module" src="./js/main.js"></script>
+<script src="./js/locations.js"></script>
 <script type="module" src="./js/cinema.js"></script>
 <script type="module" src="./js/camera.js"></script>
 <script type="module" src="./js/actor.js"></script>
+<script type="module" src="./js/places.js"></script>
 <script type="module" src="./js/ai.js"></script>
+<script type="module" src="./js/paths.js"></script>
+<script src="./js/errors.js"></script>
 </body></html>

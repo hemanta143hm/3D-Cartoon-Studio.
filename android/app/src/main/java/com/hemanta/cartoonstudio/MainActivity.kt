@@ -198,6 +198,7 @@ class MainActivity : ComponentActivity() {
         }
         @JavascriptInterface fun createDoc(n: String) = runOnUiThread { creator.launch(n) }
         @JavascriptInterface fun docEnd(ok: Boolean) { runCatching { out?.close() }; this@MainActivity.toast(if (ok) "Model save ho gaya" else "Model save nahi hua") }
+        @JavascriptInterface fun setPitch(p: Double) { tts?.setPitch(p.toFloat().coerceIn(0.5f, 2f)) }
         @JavascriptInterface fun stopSpeak() { tts?.stop() }
 
         @JavascriptInterface fun saveBegin(ext: String): Boolean = runCatching {

@@ -310,3 +310,5 @@ if(A)addEventListener('click',e=>{const id=e.target.closest?.('button')?.id;
   if(generating){generationStop=true;status('Generation stop ho rahi hai. Current AI batch complete hone do…')}
   if(playing){playing=false;speechSynthesis.cancel()}
  }},true);
+
+window.getScenes=()=>scenes;

@@ -11,7 +11,7 @@ function obstacles(root){let list=cache.get(root);if(list)return list;list=[];ro
 function unstick(h,list){const p=h.root.position;for(const b of list){if(b.min.y>2||p.x<=b.min.x||p.x>=b.max.x||p.z<=b.min.z||p.z>=b.max.z)continue;
  const moves=[[b.min.x-.6-p.x,0],[b.max.x+.6-p.x,0],[0,b.min.z-.6-p.z],[0,b.max.z+.6-p.z]].sort((a,c)=>Math.abs(a[0]+a[1])-Math.abs(c[0]+c[1]));p.x+=moves[0][0];p.z+=moves[0][1]}}
 const blocked=(from,to,list)=>{const dir=to.clone().sub(from),dist=dir.length();ray.set(from,dir.normalize());return list.some(b=>{if(b.containsPoint(from))return false;const hit=ray.ray.intersectBox(b,box3);return hit&&hit.distanceTo(from)<dist})};
-window.cinemaTick=(scene,camera,heroes,world,lib)=>{if(!window.moviePlaying)return;T=lib;ray??=new T.Raycaster();box3??=new T.Box3();
+window.cinemaTick=(scene,camera,heroes,world,lib)=>{if(!window.moviePlaying)return;T=lib;ray??=new T.Raycaster();box3??=new T.Vector3();
  const root=scene.userData.worlds?.[world];if(!root)return;const list=obstacles(root),cast=heroes.filter(h=>h.onMap&&h.root.visible);if(!cast.length)return;
  for(const h of cast)if(!['sit','sleep','eat','drink'].includes(h.action))unstick(h,list);
  const focus=cast.reduce((v,h)=>v.add(h.root.position),new T.Vector3()).divideScalar(cast.length);

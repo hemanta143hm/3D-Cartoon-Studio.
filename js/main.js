@@ -4999,6 +4999,7 @@ function updateShoppingStreetWorld(root,dt,now){
 
 
 function buildRailwayCrossingWorld(root){
+  const cream=new THREE.MeshStandardMaterial({color:"#e8d9bd",roughness:.8});
   const mat=(c,r=.75,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:metal});
   const ground=mat("#819477"),road=mat("#343a40"),concrete=mat("#b8b5aa");
   const white=mat("#eee9df"),red=mat("#c84336"),yellow=mat("#edbd43");
@@ -5255,7 +5256,7 @@ function buildZooWorld(root){
   const ground=mat("#78956d"),path=mat("#c7b99b"),dark=mat("#30383b");
   const cream=mat("#e8d9bd"),white=mat("#f3eee2"),green=mat("#3e8050");
   const blue=mat("#4388b5"),glass=mat("#75c9df",.2,.15);
-  const brown=mat("#895b39"),gold=mat("#d8a844"),black=mat("#242528");
+  const brown=mat("#895b39"),gold=mat("#d8a844"),black=mat("#242528"),wood=brown;
   const red=mat("#b84a3f"),orange=mat("#d9873d"),steel=mat("#78858b",.35,.6);
   const fx={animals:[],jeep:null,lights:[]};
   const locations={};
@@ -12532,6 +12533,7 @@ function setWorld(w){
     if(!builtWorld) throw new Error("Map builder returned empty result: "+w);
     scene.userData.worlds[w]=builtWorld;
   }catch(err){
+    scene.children.filter(o=>o.name==="world-"+w).forEach(o=>scene.remove(o));
     console.error("World loading failed:",w,err);
     if(typeof msg==="function") msg("Map load failed: "+w);
     return;
@@ -12597,7 +12599,7 @@ function startRecording(){
   const selectedWidth=Number($("recordQuality").value)||1280;
 
   // Mobile par stable recording resolution; desktop par selected quality.
-  const width=isMobile?Math.min(selectedWidth,1280):selectedWidth;
+  const width=selectedWidth;
   const height=Math.round(width*9/16);
   const fps=30;
   const bitrate=width>=1920?8000000:width>=1280?5000000:2500000;
@@ -12628,24 +12630,7 @@ function startRecording(){
    recordingContext.drawImage(renderer.domElement,0,0,width,height);
 
 
-   const elapsed=Math.floor((Date.now()-recordingStartedAt)/1000);
-   const minutes=String(Math.floor(elapsed/60)).padStart(2,"0");
-   const seconds=String(elapsed%60).padStart(2,"0");
-   const label=`REC ${minutes}:${seconds}`;
-   recordingContext.font="bold 24px Arial";
-   recordingContext.textAlign="right";
-   recordingContext.textBaseline="top";
-   const x=width-24;
-   const y=24;
-   const textWidth=recordingContext.measureText(label).width;
-   recordingContext.fillStyle="rgba(0,0,0,0.72)";
-   recordingContext.fillRect(x-textWidth-28,y-10,textWidth+48,48);
-   recordingContext.fillStyle="#ff3030";
-   recordingContext.beginPath();
-   recordingContext.arc(x-textWidth-12,y+14,6,0,Math.PI*2);
-   recordingContext.fill();
-   recordingContext.fillStyle="#ffffff";
-   recordingContext.fillText(label,x,y);
+
 
 
 
