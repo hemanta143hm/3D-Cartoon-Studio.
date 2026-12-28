@@ -139,10 +139,10 @@ async function make(){
   if(!plannedTotal){
    status('AI Director story analyze kar raha hai…');
    const firstRaw=cleanJSON(await ask(
-    `${rules()}\nYou are an AI movie director. Analyze the complete story and decide the natural number of scenes needed. Do not use a fixed scene count. Return JSON only: {"totalScenes":number,"scenes":[first batch]}. totalScenes must be an integer between 1 and 100. Generate exactly the first 4 scenes, or all scenes if totalScenes is below 4. Maintain story continuity. Story: ${prompt_}`
+    `${rules()}\nYou are an AI movie director. Analyze the complete story and decide the natural number of scenes needed. Do not use a fixed scene count. Return JSON only: {"totalScenes":number,"scenes":[first batch]}. totalScenes must be an integer between 1 and 200. Generate exactly the first 4 scenes, or all scenes if totalScenes is below 4. Maintain story continuity. Story: ${prompt_}`
    ));
    const total=Number(firstRaw.totalScenes);
-   if(!Number.isInteger(total)||total<1||total>100)
+   if(!Number.isInteger(total)||total<1||total>200)
     throw new Error('AI ka scene count invalid hai.');
    plannedTotal=total;
    const first=parse(firstRaw);

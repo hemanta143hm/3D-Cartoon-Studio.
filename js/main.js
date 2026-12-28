@@ -12642,6 +12642,7 @@ function startRecording(){
   });
 
   chunks=[];
+  const recordingStartedAt=Date.now();
   let recordingBytes=0;
   const MAX_RECORDING_BYTES=80*1024*1024;
   const MAX_RECORDING_SECONDS=120;
@@ -12658,13 +12659,25 @@ function startRecording(){
    }
   };
 
-  recorder.onstop=()=>{
-   const blob=new Blob(chunks,{type:recorder.mimeType||"video/webm"});
+  recorder.onstop=async()=>{
+   let blob=new Blob(chunks,{type:recorder.mimeType||"video/webm"});
+   const duration=Math.max(1,Date.now()-recordingStartedAt);
+
+   try{
+    if(blob.type.toLowerCase().includes("webm") &&
+       window.WebmDurationFix?.fixWebmDuration){
+     blob=await window.WebmDurationFix.fixWebmDuration(blob,duration,{logger:false});
+    }
+   }catch(e){
+    console.warn("WebM duration repair failed:",e);
+   }
+
    if(blob.size){
     const url=URL.createObjectURL(blob);
     const a=document.createElement("a");
     a.href=url;
-    a.download=`cartoon-studio-${width}x${height}.webm`;
+    const ext=blob.type.toLowerCase().includes("mp4")?"mp4":"webm";
+    a.download=`cartoon-studio-${width}x${height}.${ext}`;
     a.click();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
    }
