@@ -12614,8 +12614,8 @@ function startRecording(){
   // Mobile par stable recording resolution; desktop par selected quality.
   const width=isMobile?Math.min(selectedWidth,1280):selectedWidth;
   const height=Math.round(width*9/16);
-  const fps=isMobile?15:30;
-  const bitrate=isMobile?2000000:(width>=1920?8000000:width>=1280?4000000:1800000);
+  const fps=30;
+  const bitrate=width>=1920?8000000:width>=1280?5000000:2500000;
 
   recording=true;
   renderer.setPixelRatio(1);
@@ -12624,8 +12624,53 @@ function startRecording(){
   camera.updateProjectionMatrix();
   renderer.render(scene,camera);
 
-  const stream=renderer.domElement.captureStream(fps);
+  const recordingStartedAt=Date.now();
+
+  // Composite canvas: 3D scene + timer overlay.
+  const recordingCanvas=document.createElement("canvas");
+  recordingCanvas.width=width;
+  recordingCanvas.height=height;
+  const recordingContext=recordingCanvas.getContext("2d");
+
+  if(!recordingContext){
+   throw new Error("Recording canvas unavailable");
+  }
+
+  const drawRecordingFrame=()=>{
+   if(!recording)return;
+
+   recordingContext.drawImage(renderer.domElement,0,0,width,height);
+
+   const elapsed=Math.floor((Date.now()-recordingStartedAt)/1000);
+   const minutes=String(Math.floor(elapsed/60)).padStart(2,"0");
+   const seconds=String(elapsed%60).padStart(2,"0");
+
+   const label=`REC ${minutes}:${seconds}`;
+   recordingContext.font="bold 24px Arial";
+   recordingContext.textAlign="right";
+   recordingContext.textBaseline="top";
+
+   const x=width-24;
+   const y=24;
+   const textWidth=recordingContext.measureText(label).width;
+
+   recordingContext.fillStyle="rgba(0,0,0,0.72)";
+   recordingContext.fillRect(x-textWidth-28,y-10,textWidth+48,48);
+
+   recordingContext.fillStyle="#ff3030";
+   recordingContext.beginPath();
+   recordingContext.arc(x-textWidth-12,y+14,6,0,Math.PI*2);
+   recordingContext.fill();
+
+   recordingContext.fillStyle="#ffffff";
+   recordingContext.fillText(label,x,y);
+
+   requestAnimationFrame(drawRecordingFrame);
+  };
+
+  const stream=recordingCanvas.captureStream(fps);
   recStream=stream;
+  drawRecordingFrame();
   if(window.audioDest)stream.addTrack(window.audioDest.stream.getAudioTracks()[0].clone());
 
   // Android par VP8 ko pehle try karo; VP9 ko fallback rakho.
@@ -12642,16 +12687,15 @@ function startRecording(){
   });
 
   chunks=[];
-  const recordingStartedAt=Date.now();
   let recordingBytes=0;
-  const MAX_RECORDING_BYTES=80*1024*1024;
-  const MAX_RECORDING_SECONDS=120;
+  const MAX_RECORDING_BYTES=256*1024*1024;
+  const MAX_RECORDING_SECONDS=240;
 
   recorder.ondataavailable=e=>{
    if(e.data&&e.data.size){
     recordingBytes+=e.data.size;
     if(recordingBytes>MAX_RECORDING_BYTES){
-     msg("Recording 80 MB limit par pahunch gayi. Video save ho raha hai.");
+     msg("Recording 256 MB limit par pahunch gayi. Video save ho raha hai.");
      stopRecording();
      return;
     }
@@ -12718,7 +12762,7 @@ function startRecording(){
     String(Math.floor(s/60)).padStart(2,"0")+":"+
     String(s%60).padStart(2,"0");
    if(s>=MAX_RECORDING_SECONDS){
-    msg("2-minute safety limit reached. Video save ho raha hai.");
+    msg("4-minute recording limit reached. Video save ho raha hai.");
     stopRecording();
    }
   },500);
